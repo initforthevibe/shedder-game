@@ -9,7 +9,7 @@ import type { BotDifficulty } from "./botDifficulty";
  * is exactly what it always was and `random` is never touched.
  */
 export interface BotOptions {
-  /** The journey dials (DEV-593). They only change which legal move is picked, and only for the human. */
+  /** The journey dials (DEV-593). They only change which legal move is picked. */
   difficulty?: BotDifficulty;
   /** Random source for the dials, injectable for tests and the simulation. Default Math.random. */
   random?: () => number;
@@ -20,11 +20,15 @@ export interface BotOptions {
 /** The pile size at which a bot with `spendBigPile` spends a joker or a burn card (the same as the average human). */
 export const BIG_PILE = 5;
 
-/** Lower = dump sooner. The reset and burn cards and jokers are held (99); the rest by value. */
+function worthSaving(rank: Rank, config: RuleConfig): boolean {
+  if (rank === "JOKER") return true;
+  const power = powerOf(rank, config);
+  return power === "reset" || power === "burn";
+}
+
+/** Lower = dump sooner. */
 function dumpValue(rank: Rank, config: RuleConfig): number {
-  if (rank === "JOKER") return 99;
-  const p = powerOf(rank, config);
-  return p === "reset" || p === "burn" ? 99 : naturalValue(rank);
+  return worthSaving(rank, config) ? 99 : naturalValue(rank);
 }
 
 /** `holdPowers`: every power after every plain card (powers by value among themselves), jokers last. */
@@ -272,18 +276,25 @@ export function botMove(state: GameState, seat: number, options: BotOptions = {}
         const dialed = d ? dialPick(state, seat, playable, d, random, human) : null;
         const pool = dialed ? dialed.pool : playable;
         const value = d && roll(d.holdPowers, random) ? holdValue : dumpValue;
-        const lowest =
+        // Preserve tactical picks. On easier tables bots sometimes spend a
+        // card they would normally save to get out of trouble later.
+        const chance = d?.spendEarlyChance ?? 0;
+        const reserve = chance && pool.length > 1
+          ? pool.find((c) => worthSaving(c.rank, state.config))
+          : undefined;
+        const pick =
           dialed?.pick ??
+          (reserve && roll(chance, random) ? reserve : null) ??
           pool.reduce(
             (best, c) => (value(c.rank, state.config) < value(best.rank, state.config) ? c : best),
             pool[0],
           );
         // Jokers must be played one at a time (the engine rejects a multi-joker playCards).
-        const cardIds = lowest.rank === "JOKER"
+        const cardIds = pick.rank === "JOKER"
           ? [pool.find((c) => c.rank === "JOKER")!.id]
           : dialed?.single
-            ? [lowest.id]
-            : pool.filter((c) => c.rank === lowest.rank).map((c) => c.id);
+            ? [pick.id]
+            : pool.filter((c) => c.rank === pick.rank).map((c) => c.id);
         return { type: "playCards", seat, cardIds };
       }
       return legal.canPickUp ? { type: "pickUpPile", seat } : null;

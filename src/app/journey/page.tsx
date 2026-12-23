@@ -5,7 +5,7 @@ import { JourneyGate } from "@/components/journey/JourneyGate";
 
 export const metadata: Metadata = {
   title: "Story Mode: Grandma's Deck",
-  description: "Find Grandma's stolen deck. Story Mode: eleven levels against the bots, six bosses, three stars each. Needs a free account, so your progress is saved.",
+  description: "Find Grandma's stolen deck. Story Mode: eleven levels against the bots, six bosses, 15 stars. Needs a free account, so your progress is saved.",
   alternates: { canonical: "/journey" },
   // Signed-out visitors (and crawlers) see the sign-up screen, so keep this URL out of the index.
   robots: { index: false, follow: true },
@@ -21,5 +21,5 @@ export default async function JourneyPage() {
   // Story Mode needs an account (owner decision, 2026-11-19). Progress made on this device before
   // signing up still merges into the account on the first sign-in (`useJourneySync`).
   if (!user) return <JourneyGate />;
-  return <JourneyApp />;
+  return <JourneyApp account={user.id} />;
 }

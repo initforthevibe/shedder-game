@@ -6,4 +6,4 @@ export * from "./table";
 export * from "./roadView";
 export * from "./rewards";
 export * from "./result";
-export { isSoftLevel, levelPassed } from "./pass";
+export { starsForFinish } from "./pass";

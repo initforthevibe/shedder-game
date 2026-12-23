@@ -1,9 +1,11 @@
 import { LEVEL_COUNT, levelById, type JourneyLevel, type JourneyLine } from "./levels";
 import type { Star } from "./difficulty";
 import { bestStarOf, isUnlocked, recordWin, type BestStar, type JourneyProgress, type JourneyRewardId } from "./progress";
-import { levelPassed, placeOf, YOU, youWon } from "./pass";
+import { starsForFinish, placeOf, YOU, youWon } from "./pass";
 import { rewardsToReveal } from "./rewards";
-import { ZERO_POWER_UPS, powerUpsToReveal, type PowerUpCounts } from "./powerUps";
+import { ZERO_POWER_UPS, totalUsed, type PowerUpCounts } from "./powerUps";
+
+import { unlocks, type Trick } from "./tricks";
 
 export { placeOf, YOU, youWon };
 
@@ -27,16 +29,17 @@ const PASSED_LINES: Record<number, string> = {
 const PASSED_FALLBACK = "You dodged the pile. That counts: on to the next level!";
 
 export interface JourneyResult {
-  /**
-   * The level counts as beaten: a win (first place), or a pass on a soft level (DEV-713, see
-   * `levelPassed`). Only then is the result recorded.
-   */
+  /** Rating for this attempt, independent of difficulty and previous best. */
+  earned: BestStar;
+  /** The stored score, or a single clear marker for a boss. */
+  progressValue: BestStar;
+  /** Regular tables require a non-last finish. Bosses require a win. */
   won: boolean;
   /** Passed without finishing first (a soft pass); the screen says "Passed", not "Won". */
   passedOnly: boolean;
   place: number;
   level: JourneyLevel;
-  /** The star tier that was played. */
+  /** Ruleset identifier for compatibility with games saved before outcome scoring. */
   star: Star;
   /** The outro of the level when you finished first, in the bot's voice. */
   outro: JourneyLine | null;
@@ -52,16 +55,14 @@ export interface JourneyResult {
   firstPass: boolean;
   /** The next level, when it is open and exists (only after a win). */
   nextLevel: number | null;
-  /** Retry key: after a win, the next star to earn (null at star 3 or when this win did not open one); after a loss, the same star. */
-  retryStar: Star | null;
+  /** A retry always starts at the current base difficulty. */
+  canRetry: boolean;
   /** Rewards to show on this screen (newly earned and not yet shown on the device). */
   rewards: JourneyRewardId[];
   /** The road is complete: the last level (11) beaten. */
   roadsEnd: boolean;
-  /** Power-ups to take out of the inventory (DEV-1165): what was used when the level counts, else nothing. */
-  spend: PowerUpCounts;
-  /** Power-ups this pass just earned (DEV-1165): only on the first pass of level 3 or 4, else zeros. */
-  newPowerUps: PowerUpCounts;
+  /** Permanent Tricks unlocked by a first pass. */
+  newTricks: Trick[];
 }
 
 /**
@@ -72,23 +73,29 @@ export function journeyResult(input: {
   level: number;
   star: Star;
   finishedOrder: readonly string[];
+  /** Original seat count when the order ends at the human exit. */
+  players?: number;
   before: JourneyProgress;
   seen: ReadonlySet<string>;
-  /** What the game (or the whole series) used; spent only when the level counts. */
+  /** Tricks used in this attempt, for scoring only. */
   used?: PowerUpCounts;
 }): JourneyResult | null {
   const level = levelById(input.level);
   if (!level) return null;
   const first = youWon(input.finishedOrder);
-  const won = levelPassed(level, input.star, input.finishedOrder);
+  const assisted = totalUsed(input.used ?? ZERO_POWER_UPS) > 0;
+  const earned = level.boss ? 0 : starsForFinish(input.finishedOrder, assisted, input.players ?? level.opponents.length + 1);
+  const progressValue = level.boss && first ? 1 : earned;
+  const won = progressValue > 0;
   const passedOnly = won && !first;
   const place = placeOf(input.finishedOrder);
-  const after = won ? recordWin(input.before, input.level, input.star) : input.before;
+  const after = won ? recordWin(input.before, input.level, progressValue) : input.before;
   const bestStar = bestStarOf(after, input.level);
   const next = input.level + 1;
   const nextLevel = won && next <= LEVEL_COUNT && isUnlocked(next, after) ? next : null;
-  const retryStar: Star | null = won ? (input.star < 3 && bestStar >= input.star ? ((input.star + 1) as Star) : null) : input.star;
   return {
+    earned,
+    progressValue,
     won,
     passedOnly,
     place,
@@ -101,10 +108,9 @@ export function journeyResult(input: {
     improved: won && bestStar > bestStarOf(input.before, input.level),
     firstPass: won && bestStarOf(input.before, input.level) === 0,
     nextLevel,
-    retryStar,
+    canRetry: !won || (!level.boss && bestStar < 3),
     rewards: won ? rewardsToReveal(input.before, after, input.seen) : [],
     roadsEnd: won && input.level === LEVEL_COUNT,
-    newPowerUps: won ? powerUpsToReveal(input.before, after) : { ...ZERO_POWER_UPS },
-    spend: won && input.used ? { ...input.used } : { ...ZERO_POWER_UPS },
+    newTricks: won && !bestStarOf(input.before, input.level) ? unlocks[input.level] ?? [] : [],
   };
 }

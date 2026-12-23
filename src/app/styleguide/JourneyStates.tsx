@@ -142,7 +142,7 @@ export function JourneyStates() {
   const tavern = levelById(3)!;
   const casino = levelById(8)!;
   const casinoFloor = levelById(5)!;
-  const lost = journeyResult({ level: 3, star: 2, finishedOrder: LOSE, before: MIDWAY, seen: new Set() })!;
+  const lost = journeyResult({ level: 3, star: 1, finishedOrder: LAST, before: MIDWAY, seen: new Set() })!;
   const monastery = levelById(6)!;
   const disco = levelById(5)!;
   const seriesYouLead = played(DUEL_SEATS, [["you", "bot-1"]]);
@@ -204,36 +204,30 @@ export function JourneyStates() {
       </Phone>
 
       <RoadWalkDemo />
-      <Phone caption="Level sheet, level 1, new player: star 1 open, stars 2 and 3 locked.">
-        <LevelSheetView level={kitchen} progress={FRESH} star={1} onStar={noop} onPlay={noop} onClose={noop} />
+      <Phone caption="Level 1 explains the three ways to score.">
+        <LevelSheetView level={kitchen} progress={FRESH} onPlay={noop} onClose={noop} />
       </Phone>
-      <Phone caption="Level sheet, level 3 at star 2 chosen (star 1 beaten): what star 2 changes, from the real config difference.">
-        <LevelSheetView level={tavern} progress={{ 1: 1, 2: 1, 3: 1 }} star={2} onStar={noop} onPlay={noop} onClose={noop} />
+      <Phone caption="Level 3 shows the table rules.">
+        <LevelSheetView level={tavern} progress={{ 1: 1, 2: 1, 3: 1 }} onPlay={noop} onClose={noop} />
       </Phone>
-      <Phone caption="Level sheet, level 3 at star 3 chosen (all earned): Expert and a power changed.">
-        <LevelSheetView level={tavern} progress={{ 1: 3, 2: 3, 3: 2 }} star={3} onStar={noop} onPlay={noop} onClose={noop} />
-      </Phone>
-      <Phone caption="Level sheet with power-ups owned (DEV-1165): the Bring row, blue toggle keys; Extra Draw is switched on (rests pressed), Joker Blocker and Starting Joker are off.">
-        <LevelSheetView level={casinoFloor} progress={{ 1: 1, 2: 1, 3: 1, 4: 1 }} star={1} onStar={noop} inventory={{ blockers: 1, draws: 2, startJokers: 1 }} initialOn={new Set(["draws"])} onPlay={noop} onClose={noop} />
-      </Phone>
-      <Phone caption="Level sheet, level 5 at star 3 with power-ups owned: the picker gives way to one line.">
-        <LevelSheetView level={casinoFloor} progress={{ 1: 1, 2: 1, 3: 1, 4: 1, 5: 2 }} star={3} onStar={noop} inventory={{ blockers: 1, draws: 2, startJokers: 1 }} onPlay={noop} onClose={noop} />
+      <Phone caption="The boss bonus is included. Extra Draw is on and the spare Joker Blocker is off.">
+        <LevelSheetView level={casinoFloor} progress={{ 1: 1, 2: 1, 3: 1, 4: 1 }} initialOn={new Set(["draws"])} onPlay={noop} onClose={noop} />
       </Phone>
       <Phone caption="Level sheet, a locked level: what opens it, no Play key.">
-        <LevelSheetView level={casino} progress={MIDWAY} star={1} onStar={noop} onPlay={noop} onClose={noop} />
+        <LevelSheetView level={casino} progress={MIDWAY} onPlay={noop} onClose={noop} />
       </Phone>
 
       <Phone caption="Level sheet, level 8 open (level 7 beaten): Card Shark is a blurred mystery, name and intro speaker hidden as ???.">
-        <LevelSheetView level={casino} progress={{ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1 }} star={1} onStar={noop} onPlay={noop} onClose={noop} />
+        <LevelSheetView level={casino} progress={{ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1 }} onPlay={noop} onClose={noop} />
       </Phone>
       <Phone caption="Level sheet, level 8 beaten: Card Shark is unlocked, sharp and named again.">
-        <LevelSheetView level={casino} progress={{ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 }} star={1} onStar={noop} onPlay={noop} onClose={noop} />
+        <LevelSheetView level={casino} progress={{ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 }} onPlay={noop} onClose={noop} />
       </Phone>
       <Phone caption="Level sheet, level 11 open (level 10 beaten): the Shark and the Reaper are sharp, Lord Shithead is still a mystery.">
-        <LevelSheetView level={levelById(11)!} progress={{ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1 }} star={1} onStar={noop} onPlay={noop} onClose={noop} />
+        <LevelSheetView level={levelById(11)!} progress={{ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1 }} onPlay={noop} onClose={noop} />
       </Phone>
 
-      <Phone caption="Result, won the first time (DEV-906): outro line, one star, the First steps reward, the line pointing to Grandma's news, Continue (no Next level) and a retry at star 2.">
+      <Phone caption="A first win without Tricks earns three stars.">
         <Won level={1} star={1} before={FRESH} />
       </Phone>
       <Phone caption="Result, first pass of level 4 (DEV-1165): Punk hands over a Joker Blocker and a Starting Joker, and the New line lists them.">
@@ -242,19 +236,19 @@ export function JourneyStates() {
       <Phone caption="Result, first pass of level 3 (DEV-1165): the New line lists 2 Extra Draws.">
         <Won level={3} star={1} before={{ 1: 1, 2: 1 }} seen={new Set(["journey-first-steps"])} />
       </Phone>
-      <Phone caption="Result, star 2 on a level already beaten: no story beat waits, so no Grandma line; Continue and star 3.">
+      <Phone caption="A clean replay improves the best result.">
         <Won level={3} star={2} before={{ 1: 1, 2: 1, 3: 1 }} seen={new Set(["journey-first-steps"])} />
       </Phone>
       <Phone caption="Result, beat level 8: the Card Shark reward. The picture starts as the mystery look and sharpens (the reveal); not blurred at rest.">
         <Won level={8} star={1} before={{ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1 }} seen={new Set(["journey-first-steps", "journey-halfway-there"])} />
       </Phone>
-      <Phone caption="Result, three stars on the last level: Gold standard and the Golden Goose, the road's end.">
-        <Won level={11} star={3} before={{ ...FINISHED, 11: 2 }} />
+      <Phone caption="The final boss unlocks Gold standard and the Golden Goose with 15 stars.">
+        <Won level={11} star={3} before={{ ...FINISHED, 11: 0 }} />
       </Phone>
       <Phone caption="Result, not this time: a kind line, Try again, Quit.">
         <JourneyResultView result={lost} autoFocus={false} onRetry={noop} onRoad={noop} />
       </Phone>
-      <Phone caption="Result, passed (soft level, star 1): 2nd place on level 1. Level passed!, one star, a friendly line instead of the outro, the First steps reward and Continue.">
+      <Phone caption="Second place without Tricks earns two stars.">
         <JourneyResultView result={passedSecond} autoFocus={false} onRetry={noop} onRoad={noop} />
       </Phone>
       <Phone caption="Result, passed in 3rd place on level 7 (no boss): the next level opens, Grandma has news on the map.">

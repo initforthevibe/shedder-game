@@ -55,6 +55,8 @@ export interface TimerConfig {
 }
 
 export interface RuleConfig {
+  /** Optional shared Tricks for private and practice tables. */
+  tableTricks?: boolean;
   deckCount: 1 | 2;
   /**
    * Which rank carries which power (one power per rank). Always set on new rulesets; absent only

@@ -166,7 +166,7 @@ function LevelCard({
       <div className="mt-1 flex min-h-[20px] items-center justify-center gap-1.5 text-[13px] font-bold">
         {stars > 0 ? (
           <>
-            <StarRow earned={stars} size={16} />
+            {!l.boss && <StarRow earned={stars} size={16} />}
             <span className="opacity-90">{level === frontier && level === LEVEL_COUNT ? "All beaten" : "Beaten"}</span>
           </>
         ) : (

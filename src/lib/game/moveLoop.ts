@@ -1,5 +1,6 @@
-import { applyAction, isViolation } from "@/engine";
-import type { Action, GameEvent, GameState } from "@/engine";
+import { applyTableAction, type TableAction as Action } from "./privateTricks";
+import { isViolation } from "@/engine";
+import type { GameEvent, GameState } from "@/engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { broadcastMany } from "@/lib/game/api";
 import { buildMoveMessages } from "@/lib/game/playerViews";
@@ -53,7 +54,7 @@ export async function runAction(
 
     // lazy deadline settling (spec §4.3) — at most a few iterations
     for (let i = 0; i < 5; i++) {
-      const settled = applyAction(state, { type: "resolveDeadline", at: now });
+      const settled = applyTableAction(state, { type: "resolveDeadline", at: now });
       if (isViolation(settled)) break;
       // no-op resolves still bump version; only keep ones that changed something real
       if (settled.events.length === 0 && samePhase(state, settled.state)) break;
@@ -68,7 +69,7 @@ export async function runAction(
       if (applied.length > 0) await persist(db, row, state, applied, events, timer);
       return action;
     }
-    const result = applyAction(state, action);
+    const result = applyTableAction(state, action);
     timer?.add("apply", performance.now() - applyStart); // settle + build + apply (all synchronous)
     if (isViolation(result)) {
       if (applied.length > 0) await persist(db, row, state, applied, events, timer);

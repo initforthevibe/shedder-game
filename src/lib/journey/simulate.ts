@@ -1,6 +1,10 @@
+import { chooseTrick, preferredFlip } from "./trickPolicy";
+import { playTrick, storyAction, type StoryState } from "./trickPlay";
+import type { Trick } from "./tricks";
 import { applyAction, createGame, isViolation, legalActions, naturalValue, powerOf, TAX_ORDER } from "@/engine";
 import type { Action, GameState, PowerUpGrant, Rank, RuleConfig } from "@/engine";
-import { botMove, botSwaps } from "@/lib/game/botMove";
+import { botSwaps } from "@/lib/game/botMove";
+import { createBotPolicy } from "@/lib/game/botLoop";
 import type { BotDifficulty } from "@/lib/game/botDifficulty";
 import { botToAct } from "@/lib/game/botToAct";
 import { hashSeed, seededRandom } from "./rand";
@@ -107,6 +111,8 @@ export function referenceHuman(state: GameState, skill: HumanSkill = "plain"): A
 export interface SimResult {
   /** True when the human finished first. */
   humanWon: boolean;
+  story?: StoryState["tricks"];
+  humanGrant?: import("@/engine").PowerUpState;
   finishedOrder: string[];
   /** Every applied action as a compact string (for baseline comparison). */
   moves: string[];
@@ -183,6 +189,7 @@ export interface SimOptions {
   breakLoops?: boolean;
   /** DEV-1165: journey power-ups given to the human seat (seat 0) at the deal. Default none. */
   powerUps?: PowerUpGrant;
+  equipped?: readonly Trick[];
 }
 
 const compact = (a: Action): string => JSON.stringify({ ...a, at: undefined });
@@ -191,10 +198,11 @@ export function playGame(opts: SimOptions): SimResult {
   const { config, seed, maxSteps = 1500, difficulty, humanSteals = 0, humanSkill = "plain", stopAtFirstOut = false } = opts;
   const random = opts.random ?? seededRandom(hashSeed(`bots:${seed}`));
   const humanRandom = seededRandom(hashSeed(`human:${seed}`));
+  const bots = createBotPolicy();
   const botOptions = { difficulty, random };
   let clock = 1_000_000;
   const playerIds = opts.playerIds ?? SIM_PLAYER_IDS;
-  let s: GameState = createGame({
+  let s: StoryState = createGame({
     seed,
     playerIds: [...playerIds],
     config,
@@ -211,8 +219,9 @@ export function playGame(opts: SimOptions): SimResult {
 
   const apply = (a: Action): boolean => {
     const stamped: Action = "at" in a && a.at ? a : { ...a, at: ++clock };
-    const r = applyAction(s, stamped);
+    const r = opts.equipped ? storyAction(s, stamped) : applyAction(s, stamped);
     if (isViolation(r)) return false;
+    bots.remember(s, a);
     s = r.state;
     for (const e of r.events) eventCounts[e.type] = (eventCounts[e.type] ?? 0) + 1;
     moves.push(compact(a));
@@ -221,6 +230,17 @@ export function playGame(opts: SimOptions): SimResult {
 
   for (let i = 0; i < maxSteps && s.phase !== "finished"; i++) {
     if (stopAtFirstOut && s.finishedOrder.length > 0) break;
+    if (opts.equipped && (s.phase === "swap" || (s.phase === "turn" && s.activeSeat === 0))) {
+      const move = chooseTrick(s, opts.equipped);
+      if (move) {
+        const r = playTrick(s, opts.equipped, move, ++clock);
+        if (isViolation(r)) throw new Error(r.error);
+        s = r.state;
+        for (const e of r.events) eventCounts[e.type] = (eventCounts[e.type] ?? 0) + 1;
+        moves.push(JSON.stringify(move));
+        continue;
+      }
+    }
     // Bots lock in as in the practice hook; the human too (as dealt).
     if (s.phase === "swap") {
       if (humanSkill === "average") for (const swap of swapPlan(s)) apply(swap);
@@ -243,13 +263,14 @@ export function playGame(opts: SimOptions): SimResult {
     }
     const botSeat = botToAct(s, botOptions);
     if (botSeat !== null) {
-      const action = botMove(s, botSeat, botOptions);
+      const action = bots.choose(s, botSeat, botOptions);
       if (action) {
         if (apply(action)) continue;
         botViolations++; // the engine refused a bot's move: a bug in the bot policy
       }
     }
     let human = referenceHuman(s, humanSkill);
+    if (opts.equipped && human?.type === "blindFlip") human.holeIndex = preferredFlip(s);
     if (opts.breakLoops && human && s.phase === "turn" && s.activeSeat === 0) {
       const key = positionKey(s);
       const times = (seen.get(key) ?? 0) + 1;
@@ -272,5 +293,5 @@ export function playGame(opts: SimOptions): SimResult {
   }
 
   const finished = s.phase === "finished" || (stopAtFirstOut && s.finishedOrder.length > 0);
-  return { humanWon: s.finishedOrder[0] === SIM_HUMAN, finishedOrder: s.finishedOrder, moves, finished, botViolations, eventCounts, loopsBroken };
+  return { ...(opts.equipped ? { story: s.tricks, humanGrant: s.powerUps?.[0] } : {}), humanWon: s.finishedOrder[0] === SIM_HUMAN, finishedOrder: s.finishedOrder, moves, finished, botViolations, eventCounts, loopsBroken };
 }

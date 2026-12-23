@@ -190,19 +190,18 @@ describe("syncSpentPowerUps", () => {
   });
 });
 
-describe("the hook does power-ups only after the progress has landed (ruling R7)", () => {
+describe("permanent Tricks", () => {
   const text = readFileSync(path.join(ROOT, "src/components/journey/useJourneySync.ts"), "utf8");
 
-  test("syncSpentPowerUps is called after the progress pull, merge and push", () => {
-    const at = text.indexOf("syncSpentPowerUps(");
-    expect(at).toBeGreaterThan(-1);
-    expect(at).toBeGreaterThan(text.indexOf("await pullProgress()"));
-    expect(at).toBeGreaterThan(text.indexOf("await pushProgress(merged)"));
+  test("syncs level progress independently of old spent balances", () => {
+    expect(text).toContain("await pullProgress()");
+    expect(text).not.toContain("syncSpentPowerUps(");
   });
 
-  test("changes are pushed from onSpentChange, and both subscriptions are cleaned up", () => {
-    expect(text).toMatch(/onSpentChange\(/);
-    expect(text).toMatch(/unsubscribeSpent\?\.\(\)/);
+  test("only subscribes to progress changes and cleans up", () => {
+    expect(text).toContain("onJourneyProgressChange(");
+    expect(text).not.toContain("onSpentChange(");
+    expect(text).toContain("unsubscribe?.()");
   });
 });
 
@@ -236,9 +235,9 @@ describe("createPushQueue (spent waits for the progress push)", () => {
     await expect(queued(async () => "ok")).resolves.toBe("ok");
   });
 
-  test("the hook pushes progress and spent through the same queue", () => {
+  test("the hook queues the merge before subsequent progress changes", () => {
     const text = readFileSync(path.join(ROOT, "src/components/journey/useJourneySync.ts"), "utf8");
     expect(text).toMatch(/queued\(\(\) => pushProgress\(progress\)\)/);
-    expect(text).toMatch(/queued\(\(\) => pushSpentToAccount\(spent\)\)/);
+    expect(text).toContain("queued(() => pushProgress(merged))");
   });
 });

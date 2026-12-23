@@ -90,7 +90,8 @@ describe("your own picture (a signed-in player)", () => {
     });
 
     test("carries what was brought where power-ups are allowed", () => {
-      expect(journeyTable(5, 1, seededRandom(1), { brought: some })!.brought).toEqual(some);
+      expect(journeyTable(5, 2, seededRandom(1), { brought: some })!.brought).toEqual(some);
+      expect(journeyTable(5, 1, seededRandom(1), { brought: some })!.brought).toEqual({ ...some, startJokers: 0 });
     });
 
     test("brings nothing at level 5 star 3", () => {

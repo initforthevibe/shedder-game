@@ -19,6 +19,7 @@ export const NODE_BOSS_COMPACT = 54;
 export function nodeLabel(n: RoadNode): string {
   const base = `Level ${n.level.id}, ${n.level.title}`;
   if (n.state === "locked") return `${base}, locked`;
+  if (n.boss && n.state === "beaten") return `${base}, boss beaten`;
   if (n.state === "beaten") return `${base}, beaten with ${n.stars} of 3 stars`;
   return `${base}, ${n.current ? "next up" : "open"}`;
 }
@@ -53,7 +54,7 @@ export function Node({ node, onOpen, compact = false }: { node: RoadNode; onOpen
       >
         {node.state === "locked" ? <LockIcon size={compact ? 20 : node.boss ? 30 : 26} /> : node.level.id}
       </button>
-      {node.state === "beaten" && (
+      {!node.boss && node.state === "beaten" && (
         <span className="absolute left-1/2 top-full z-10 mt-2 -translate-x-1/2">
           <StarRow earned={node.stars} size={compact ? 14 : 17} />
         </span>

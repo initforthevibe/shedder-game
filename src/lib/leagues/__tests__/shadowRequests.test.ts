@@ -88,7 +88,10 @@ describe("requester views are identical with and without a block edge", () => {
 });
 
 describe("admin views never include shadow rows", () => {
-  it("queue, count, the league page and accept/decline by id ignore a shadow request", async () => {
+  it("queue, count, the league page and accept/decline by id ignore a shadow request", async ({ onTestFinished }) => {
+    // getLeagueDetail reads the clock internally, unlike the helpers passed NOW.
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    onTestFinished(() => { vi.useRealTimers(); });
     blocks.value = EDGES["admin blocked requester"];
     const w = world();
     await submitJoinRequest(w.db, LEAGUE, OUTSIDER, NOW);

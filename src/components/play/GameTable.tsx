@@ -4,6 +4,9 @@ import { useCallback, useRef, useState } from "react";
 import { useGame } from "@/lib/game/useGame";
 import type { GameEvent } from "@/engine/types";
 import type { PlayerInfo } from "@/lib/game/playerInfo";
+import { TrickButton } from "@/components/journey/TrickButton";
+import type { PersonalView } from "@/lib/game/privateTricks";
+import { TrickPicker } from "./TrickPicker";
 import GameTableView from "./GameTableView";
 import type { RailAudience } from "@/lib/rail/lobbyNotice";
 
@@ -55,8 +58,15 @@ export default function GameTable({
 
   const game = useGame(gameId, roomId, onEvents, currentUserId || undefined);
 
+  const view = game.view as PersonalView | null;
+  if (view?.selection) {
+    return <TrickPicker key={gameId} config={view.config} seats={view.seats.length}
+      selection={view.selection} deadline={view.turnDeadline} now={game.serverNow}
+      error={game.lastError} confirm={pair => game.send({ type: "equip", pair })} />;
+  }
   return (
     <GameTableView
+      tableExtra={view?.myTricks && <TrickButton {...view.myTricks} play={move => void game.send({ type: "trick", move })} />}
       game={game}
       lastEvents={lastEvents}
       players={players}

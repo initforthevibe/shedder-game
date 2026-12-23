@@ -11,10 +11,10 @@ import { recordPlayActivity } from "./record";
  * (the same rule as game_finished: opening or reloading a finished game counts nothing) and the
  * viewer is seated. `mode` null (live games, spectators) counts nothing.
  */
-export function useRecordPlayActivity(input: { view: GameView | null; mode: ActivityMode | null }): void {
+export function useRecordPlayActivity(input: { view: GameView | null; mode: ActivityMode | null; exited?: boolean }): void {
   const { view, mode } = input;
   const prevPhase = useRef<string | null>(null);
-  const phase = view?.phase ?? null;
+  const phase = input.exited ? "finished" : view?.phase ?? null;
   const seated = view !== null && view.youSeat !== null;
 
   useEffect(() => {

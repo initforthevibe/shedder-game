@@ -1,5 +1,6 @@
 import { computeResults } from "@/engine";
-import type { Action, GameState } from "@/engine";
+import type { TableAction as Action } from "./privateTricks";
+import type { GameState } from "@/engine";
 
 /** The arguments of the `apply_game_move` rpc (migration 0016). Pure: no Supabase, no Next. */
 export interface ApplyGameMoveArgs {

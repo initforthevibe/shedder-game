@@ -19,7 +19,12 @@ export interface StepKeyHandlers {
  * ignores every input. The rules are pure (`mapSteps.ts`); this hook only wires the events.
  */
 export function useMapSteps({ start, frontier, enabled, keysActive }: { start: number; frontier: number; enabled: boolean; keysActive: boolean }) {
-  const [state, dispatch] = useReducer(mapStepReducer, Math.max(1, Math.min(start, frontier)), initialSteps);
+  const startAt = Math.max(1, Math.min(start, frontier));
+  const [state, dispatch] = useReducer(mapStepReducer, startAt, initialSteps);
+  // The account's progress can arrive after the map has mounted with local progress.
+  useEffect(() => {
+    if (enabled) dispatch({ type: "syncStart", at: startAt });
+  }, [enabled, startAt]);
   // The direction still held down (a key or the on-screen key), read when a walk ends to keep walking.
   const held = useRef<StepDir | null>(null);
   const enabledRef = useRef(enabled);

@@ -1,3 +1,4 @@
+import { personalView } from "./privateTricks";
 import { viewFor, legalActions } from "@/engine";
 import type { GameEvent, GameState, GameView, LegalActions } from "@/engine";
 import { playerViewTopic } from "@/lib/realtime/topics";
@@ -39,7 +40,7 @@ export const MAX_VIEW_PAYLOAD_BYTES = 100_000;
 export function playerViewBody(state: GameState, profileId: string, now: number): PlayerViewBody {
   const seat = state.seats.findIndex((s) => s.playerId === profileId);
   return {
-    view: viewFor(state, profileId),
+    view: personalView(state, seat, viewFor(state, profileId)),
     seat: seat >= 0 ? seat : null,
     legal: legalActions(state, profileId),
     serverNow: now,

@@ -63,6 +63,25 @@ describe("no difficulty: exactly the old policy", () => {
   });
 });
 
+describe("spending reserve cards early", () => {
+  const difficulty = only("spendEarlyChance", 0.25);
+
+  test.each(["2", "10", "JOKER"] as const)("sometimes uses a legal %s before an ordinary card", (rank) => {
+    const g = table(advancedConfig(1), [{}, { hand: ["4", rank] }], { activeSeat: 1 });
+    const [plain, reserve] = g.seats[1].hand;
+    expect(botMove(g, 1, { difficulty, random: () => 0.24 })).toMatchObject({ cardIds: [reserve.id] });
+    expect(botMove(g, 1, { difficulty, random: () => 0.25 })).toMatchObject({ cardIds: [plain.id] });
+    expect(botMove(g, 1, { difficulty: ZERO_DIFFICULTY, random: noRandom })).toMatchObject({ cardIds: [plain.id] });
+  });
+
+  test("follows the configured burn rank at Zen Monastery", () => {
+    const config = standardConfig(1);
+    const g = table({ ...config, powers: { ...config.powers, burn: "9" } },
+      [{}, { hand: ["4", "10", "9"] }], { activeSeat: 1 });
+    expect(botMove(g, 1, { difficulty, random: () => 0 })).toMatchObject({ cardIds: [g.seats[1].hand[2].id] });
+  });
+});
+
 describe("focusOnHuman", () => {
   const nomination = (human = { out: false }) => {
     const g = table(advancedConfig(1), [{ hand: ["4", "5", "6", "7", "8"] }, { hand: ["9"], faceUp: [], hole: [] }, { hand: ["6", "6"] }, { hand: ["8", "8", "8"] }]);

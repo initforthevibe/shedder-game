@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { validateClientAction } from "../clientAction";
 
 describe("live action route parser", () => {
-  it("refuses the journey power-up actions exactly like an unknown type", () => {
-    expect(validateClientAction({ type: "blockJoker" })).toBeNull();
-    expect(validateClientAction({ type: "extraDraw" })).toBeNull();
+  it("only accepts shared Tricks and strips seat, timing and grant overrides", () => {
+    for (const type of ["blockJoker", "extraDraw"]) {
+      expect(validateClientAction({ type, seat: 1, at: 1, draws: 99 })).toEqual({ type });
+    }
+    expect(validateClientAction({ type: "trick", move: { kind: "peek" } })).toBeNull();
     expect(validateClientAction({ type: "nonsense" })).toBeNull();
   });
 

@@ -12,7 +12,9 @@ describe("pickerFor", () => {
   });
 
   test("a toggle per owned power-up with its name and count", () => {
-    const v = pickerFor(levelById(5)!, 1, all);
+    const boosted = pickerFor(levelById(5)!, 1, all);
+    expect(boosted.state === "row" && boosted.options.map(o => o.kind)).toEqual(["blockers", "draws"]);
+    const v = pickerFor(levelById(5)!, 2, all);
     expect(v.state === "row" && v.options.map((o) => o.label)).toEqual(["Joker Blocker ×1", "Extra Draw ×2", "Starting Joker"]);
   });
 

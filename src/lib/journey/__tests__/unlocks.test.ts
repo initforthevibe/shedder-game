@@ -35,7 +35,7 @@ describe("unlockedCharacters", () => {
     expect(locked(own(upTo(11, 3)))).toContain("goose");
   });
 
-  test("the Golden Goose needs 3 stars on all eleven levels, nothing less", () => {
+  test("the Golden Goose needs 15 stars and all boss clears", () => {
     expect(own(upTo(11, 2)).has("goose")).toBe(false);
     expect(own({ ...upTo(11, 3), 7: 2 }).has("goose")).toBe(false);
     expect(own(upTo(10, 3)).has("goose")).toBe(false);

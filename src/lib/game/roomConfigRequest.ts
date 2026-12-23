@@ -17,7 +17,10 @@ export async function roomConfigFromFields(
   userId: string,
   fields: Record<string, unknown>,
 ): Promise<RoomConfigResult> {
-  const { deckCount, turnSeconds, prison } = fields;
+  const { deckCount, turnSeconds, prison, tableTricks } = fields;
+  if (tableTricks !== undefined && typeof tableTricks !== "boolean") {
+    return { ok: false, status: 422, error: "tableTricks must be true or false" };
+  }
   if (deckCount !== undefined && deckCount !== 1 && deckCount !== 2) {
     return { ok: false, status: 422, error: "deckCount must be 1 or 2" };
   }
@@ -26,6 +29,7 @@ export async function roomConfigFromFields(
 
   const input: RoomConfigInput = {
     ...ruleset.input,
+    tableTricks,
     ...(typeof turnSeconds === "number" ? { turnSeconds } : {}),
     ...(() => {
       const p = prisonForTable(ruleset.house, prison);

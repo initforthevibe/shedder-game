@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createGame } from "@/engine";
+import { prepareTable } from "@/lib/game/privateTricks";
 import { MAX_PLAYERS, TOO_MANY_PLAYERS_MESSAGE, oneDeck } from "@/lib/game/config";
 import { loadSeries } from "@/lib/game/seriesData";
 import { seriesStartForDeal } from "@/lib/game/series";
@@ -121,7 +121,9 @@ export async function POST(
   // Create game state — may throw on invalid player count
   let state;
   try {
-    state = createGame({ seed, playerIds, config, now: Date.now(), ...(tax ? { tax } : {}) });
+    const now = Date.now();
+    const rules = room.league_id ? { ...config, tableTricks: false } : config;
+    state = prepareTable({ seed, playerIds, config: rules, now, tax }, now);
   } catch (err) {
     await release();
     return jsonError(409, err instanceof Error ? err.message : "failed to create game");

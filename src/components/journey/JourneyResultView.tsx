@@ -6,7 +6,7 @@ import { PillButton } from "@/components/ui/PillButton";
 import { Stamp } from "@/components/ui/Stamp";
 import { beatFor } from "@/lib/journey/beats";
 import type { JourneyResult } from "@/lib/journey/result";
-import { powerUpsLine } from "@/lib/journey/powerUps";
+import { TRICKS } from "@/lib/journey/tricks";
 import { REWARD_INFO } from "@/lib/journey/rewards";
 import { ordinal } from "@/lib/ordinal";
 import { BotPicture, StarRow } from "./parts";
@@ -38,8 +38,7 @@ function RewardCard({ id }: { id: keyof typeof REWARD_INFO }) {
 
 /**
  * The journey result screen (DEV-594): replaces the practice game-over for a journey level. Won: the
- * outro line, the stars now earned, rewards unlocked, Continue (gold, the main key, goes to the map) and Retry at a higher
- * star. There is no Next level (DEV-906): a pass always goes back to the map, where the mist lifts, the story
+ * outro line, the stars now earned, rewards unlocked, Continue (gold, the main key, goes to the map) and a clean retry for a better score. There is no Next level (DEV-906): a pass always goes back to the map, where the mist lifts, the story
  * beat plays and you walk on; on a first pass with a beat a line says so. Passed (DEV-713, a soft level cleared
  * without finishing first): the same, titled "Level passed!" with a friendly line in place of the outro. Not won:
  * a short kind line, Try again (cream, starts the level again at once) and Quit (back to the map). A modal dialog like the table's game-over; focus lands on the
@@ -65,7 +64,7 @@ export function JourneyResultView({
   const panelRef = useRef<HTMLDivElement>(null);
   const { won, level } = result;
   const beatWaits = result.firstPass && beatFor(level.id) !== null;
-  const newPowerUps = powerUpsLine(result.newPowerUps);
+  const newTricks = result.newTricks.map(k => TRICKS[k][0]).join(" + ");
   const speakerBot = result.outro ? level.opponents.find((b) => b.name === result.outro?.speaker) : undefined;
 
   useEffect(() => {
@@ -95,19 +94,24 @@ export function JourneyResultView({
               {seriesLine}
             </p>
           )}
-          {won && (
+          {won && !level.boss && (
             <div className="mt-1 flex items-center gap-2">
-              <StarRow earned={result.bestStar} size={desktop ? 40 : 34} gap="gap-1" />
+              <StarRow earned={result.earned} size={desktop ? 40 : 34} gap="gap-1" />
               {result.improved && (
                 <Stamp tone="teal" className="-rotate-6! px-2! py-1! text-[14px]!">
-                  {result.bestStar === 1 && result.nextLevel !== null ? "Level open" : "New star"}
+                  {result.firstPass && result.nextLevel !== null ? "Level open" : "New best"}
                 </Stamp>
               )}
             </div>
           )}
           {won && (
             <p className="m-0 text-[14px] font-bold opacity-80">
-              {result.passedOnly ? `Passed in ${ordinal(result.place)} place at star ${result.star}` : `Played at star ${result.star}`}
+              {level.boss ? "Boss beaten" : (
+                <>
+                  {ordinal(result.place)} place · {result.earned === 1 ? "Trick used" : "No Tricks used"}
+                  {result.bestStar > result.earned && ` · Best ${result.bestStar}/3`}
+                </>
+              )}
             </p>
           )}
         </div>
@@ -140,12 +144,12 @@ export function JourneyResultView({
           </ul>
         )}
 
-        {newPowerUps && (
+        {newTricks && (
           <p
-            data-new-power-ups
+            data-new-tricks
             className="m-0 rounded-2xl border-[3px] border-ft-ink bg-ft-hero px-3.5 py-2.5 text-center text-[16px] font-extrabold text-ft-gold shadow-[2px_3px_0_#1a1340]"
           >
-            {newPowerUps}
+            Unlocked · {newTricks}
           </p>
         )}
 
@@ -162,9 +166,9 @@ export function JourneyResultView({
                 Continue
               </PillButton>
             </div>
-            {onRetry && result.retryStar !== null && (
+            {onRetry && result.canRetry && (
               <PillButton variant="secondary" className="min-h-12 w-full" onClick={onRetry}>
-                Try star {result.retryStar}
+                Try for 3 stars
               </PillButton>
             )}
           </>

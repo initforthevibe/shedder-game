@@ -62,7 +62,7 @@ export function LobbyRulesEditor({ roomId, ruleset, series: seriesOn = false, le
 
   return (
     <div className="space-y-5">
-      <GameConfigControls value={config} onChange={setConfig} savedRulesets={savedRulesets} />
+      <GameConfigControls allowTricks={!league} value={config} onChange={setConfig} savedRulesets={savedRulesets} />
       <SeriesSwitch on={series} onChange={setSeries} />
       {league && <RailSwitch on={railOn} onChange={setRailOn} audience={railAudience(league)} outsiderSeated={league.outsiderSeated} />}
       {error && (

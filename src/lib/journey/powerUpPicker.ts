@@ -10,7 +10,7 @@ import { powerUpsAllowed, startJokerOffered, ZERO_POWER_UPS, type PowerUpCounts,
 export type PickerOption = { kind: PowerUpKind; label: string; count: number };
 export type PickerView = { state: "none" } | { state: "blocked"; line: string } | { state: "row"; options: PickerOption[] };
 
-export const NO_POWER_UPS_LINE = "The third star is won without power-ups.";
+export const NO_POWER_UPS_LINE = "The third star is won without Tricks.";
 
 const KINDS: readonly PowerUpKind[] = ["blockers", "draws", "startJokers"];
 
@@ -21,7 +21,7 @@ export function pickerFor(level: JourneyLevel, star: Star, inventory: PowerUpCou
   const owned = KINDS.some((k) => inventory[k] > 0);
   if (!owned) return { state: "none" };
   if (!powerUpsAllowed(level.id, star)) return { state: "blocked", line: NO_POWER_UPS_LINE };
-  const options = KINDS.filter((k) => inventory[k] > 0 && (k !== "startJokers" || startJokerOffered(level))).map((kind) => ({
+  const options = KINDS.filter((k) => inventory[k] > 0 && (k !== "startJokers" || startJokerOffered(level, star))).map((kind) => ({
     kind,
     label: labelOf(kind, inventory[kind]),
     count: inventory[kind],
@@ -36,7 +36,7 @@ export function broughtFrom(inventory: PowerUpCounts, on: ReadonlySet<PowerUpKin
   return out;
 }
 
-/** The power-ups switched on for one level and star. */
+/** The Tricks switched on for one level and star. */
 export type PickedState = { key: string; on: ReadonlySet<PowerUpKind> };
 
 /**

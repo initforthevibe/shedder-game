@@ -13,7 +13,7 @@ import { playGame } from "../simulate";
  * games every run. The bots and the reference human play from the journey's simulator, with
  * `breakLoops` on: two fixed policies can otherwise pass a pair of Aces back and forth for ever with
  * the draw pile empty (a policy loop, not an engine fault: a legal move always exists, and a real
- * player varies). The last test pins that the engine itself never runs out of moves.
+ * player varies). The last test keeps the human policy fixed and checks the bot alone escapes the cycle.
  */
 const ADVANCED = { reset: "2", mirror: "5", under: "7", burn: "10", skip: "8", reverse: "Q", nominate: "A" } as const;
 const CONFIG = withDecks(
@@ -72,9 +72,9 @@ describe("2 players, 2 decks, 6 jokers", () => {
   });
 });
 
-describe("without the loop breaker", () => {
-  test("a game that loops still always has a legal move: the engine never stalls, the policies just repeat", () => {
-    // Seed 7 with the hardest dials loops without the breaker (seed 4 did until the DEV-1172 drawn quick play).
+describe("without varying the simulated human’s moves", () => {
+  test("the bot escapes the old eight-action duel cycle", () => {
+    // Seed 7 with the hardest dials used to loop (found while building DEV-714).
     const r = playGame({
       config: CONFIG,
       seed: "duel-2deck-7",
@@ -85,9 +85,8 @@ describe("without the loop breaker", () => {
       maxSteps: 2000,
     });
     expect(r.botViolations).toBe(0);
-    // It used every step (nobody was ever left without a move) and kept repeating moves.
-    expect(r.moves.length).toBeGreaterThanOrEqual(2000);
-    const tail = r.moves.slice(-16);
-    expect(tail.slice(0, 8)).toEqual(tail.slice(8));
+    expect(r.loopsBroken).toBe(0);
+    expect(r.finished).toBe(true);
+    expect(new Set(r.finishedOrder)).toEqual(new Set(["you", "bot-1"]));
   });
 });

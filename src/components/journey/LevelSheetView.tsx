@@ -6,58 +6,20 @@ import { Sheet } from "@/components/table/Sheet";
 import { PillButton } from "@/components/ui/PillButton";
 import { rewatchBeat } from "@/lib/journey/beats";
 import { activeRulesFor } from "@/lib/game/activeRules";
-import type { Star } from "@/lib/journey/difficulty";
 import type { JourneyLevel } from "@/lib/journey/levels";
 import { opponentLook, speakerLabel } from "@/lib/journey/mystery";
 import { unlockedFromJourney } from "@/lib/journey/unlocks";
 import { isUnlocked, type JourneyProgress } from "@/lib/journey/progress";
-import { backdropFor, tierChanges, tierChoices, unlockHint, type TierChoice } from "@/lib/journey/roadView";
+import { backdropFor, unlockHint } from "@/lib/journey/roadView";
 import { ruleSetFor } from "@/lib/journey/tiers";
-import { broughtFrom, pickedFor, pickerFor, type PickedState } from "@/lib/journey/powerUpPicker";
-import { ZERO_POWER_UPS, type PowerUpCounts, type PowerUpKind } from "@/lib/journey/powerUps";
+import { available, challenges, equip, isChallenge, ownedTricks, GRANDMA_SWAP_TIP, TRICKS, type Challenge, type Trick } from "@/lib/journey/tricks";
 import { BotPicture, LockIcon, PlayIcon, StarRow } from "./parts";
 
-function TierButton({ choice, selected, onPick }: { choice: TierChoice; selected: boolean; onPick: (s: Star) => void }) {
-  const locked = choice.state === "locked";
-  const label = choice.state === "earned" ? "Beaten" : choice.state === "open" ? "Open" : `Beat star ${choice.star - 1} first`;
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      aria-disabled={locked}
-      data-star={choice.star}
-      data-tier-state={choice.state}
-      onClick={() => {
-        if (!locked) onPick(choice.star);
-      }}
-      className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border-[3px] border-ft-ink px-1.5 py-1.5 text-center font-bold shadow-[2px_3px_0_#1a1340] ${
-        locked ? "cursor-not-allowed bg-ft-hero/70 text-white/60" : selected ? "cursor-pointer bg-ft-cream text-ft-ink ring-4 ring-ft-gold" : "cursor-pointer bg-ft-hero text-white"
-      }`}
-    >
-      {locked ? (
-        <span className="grid h-[18px] place-items-center">
-          <LockIcon size={18} />
-        </span>
-      ) : (
-        <StarRow earned={choice.star} size={18} />
-      )}
-      <span className="text-[12px] leading-tight">{label}</span>
-    </button>
-  );
-}
-
-/**
- * The level sheet (DEV-594): title and backdrop, the intro line, the three opponents, the rules of
- * the chosen tier and the star tier selector with what each tier changes. A locked level shows what
- * opens it instead of a Play key. Presentational: the container owns the chosen star and starts the game.
- */
 export function LevelSheetView({
   level,
   progress,
-  star,
-  onStar,
-  inventory = ZERO_POWER_UPS,
+  earned = [],
+  offline,
   initialOn,
   onPlay,
   onClose,
@@ -68,13 +30,10 @@ export function LevelSheetView({
 }: {
   level: JourneyLevel;
   progress: JourneyProgress;
-  star: Star;
-  onStar: (s: Star) => void;
-  /** What the player owns and has not spent (DEV-1165); the Bring row offers it. Empty hides the row. */
-  inventory?: PowerUpCounts;
-  /** Toggles that start on (the style guide shows them pressed); the game always starts with all off. */
-  initialOn?: ReadonlySet<PowerUpKind>;
-  onPlay: (level: number, star: Star, brought: PowerUpCounts) => void;
+  earned?: Challenge[];
+  offline?: boolean;
+  initialOn?: ReadonlySet<Trick>;
+  onPlay: (level: number, brought: Trick[]) => void;
   onClose: () => void;
   /** Watch the level's story clip again (DEV-906); shown only for a passed level whose beat has a clip. */
   onWatch?: () => void;
@@ -84,27 +43,17 @@ export function LevelSheetView({
   landscape?: boolean;
 }) {
   const unlocked = isUnlocked(level.id, progress);
-  const choices = tierChoices(level.id, progress);
+  const star = 1; // New attempts always use this level’s base rules.
   const img = backdropFor(level.id);
   const config = ruleSetFor(level.id, star);
   const rules = config ? activeRulesFor(config) : { cards: [], extras: [], deckNote: null };
   const chips = [...rules.cards.map((c) => `${c.card}: ${c.name}`), ...(rules.deckNote ? [rules.deckNote] : []), ...rules.extras.map((e) => e.name)];
-  const changes = tierChanges(level.id, star);
   // A premium character that is not unlocked yet stays a blurred mystery here (never at the table).
   const owned = unlockedFromJourney(progress);
-  // The power-ups switched on, for this level and star only: choosing another star starts over, all off.
-  const pickKey = `${level.id}-${star}`;
-  const [picked, setPicked] = useState<PickedState>({ key: pickKey, on: initialOn ?? new Set() });
-  // Another star clears the toggles (and coming back does not restore them).
-  const current = pickedFor(picked, pickKey);
-  if (current !== picked) setPicked(current);
-  const on = current.on;
-  const picker = pickerFor(level, star, inventory);
-  const toggle = (kind: PowerUpKind) => {
-    const next = new Set(on);
-    if (!next.delete(kind)) next.add(kind);
-    setPicked({ key: pickKey, on: next });
-  };
+  const options = available(level, ownedTricks(progress, earned));
+  const [on, setOn] = useState<Trick[]>(() => initialOn ? [...initialOn] : level.boss ? ["startJokers", "blockers"] : []);
+  const selected = equip(on, options);
+  const toggle = (kind: Trick) => setOn(selected.includes(kind) ? selected.filter(k => k !== kind) : equip([...selected, kind], options));
 
   return (
     <Sheet title={`Level ${level.id}: ${level.title}`} contentKey={`journey-${level.id}`} onClose={onClose} desktop={desktop} landscape={landscape}>
@@ -134,7 +83,7 @@ export function LevelSheetView({
 
         <div>
           <h3 className="m-0 mb-2 font-ft-display text-[17px] font-normal">{level.boss ? `1v1 against ${level.boss}` : "Your opponents"}</h3>
-          {level.boss && <p className="m-0 mb-2 text-[15px] font-bold text-ft-gold">Boss fight: beat {level.boss} to move on.</p>}
+          {level.boss && <p className="m-0 mb-2 text-[15px] font-bold text-ft-gold">Beat {level.boss} to move on. Boss fights are unranked.</p>}
           {level.boss &&
             edgeLines(level.boss, bossEdgeFor(level, star)).map((line) => (
               <p key={line} data-boss-edge className="m-0 mb-2 rounded-xl border-2 border-ft-ink bg-ft-red/90 px-3 py-1.5 text-[14px] font-bold leading-snug text-white">
@@ -154,19 +103,20 @@ export function LevelSheetView({
           </ul>
         </div>
 
-        <div>
-          <h3 className="m-0 mb-2 font-ft-display text-[17px] font-normal">Choose your stars</h3>
-          <div role="radiogroup" aria-label="Star tier" className="flex gap-2">
-            {choices.map((c) => (
-              <TierButton key={c.star} choice={c} selected={c.star === star && c.state !== "locked"} onPick={onStar} />
-            ))}
-          </div>
-          <ul data-tier-changes className="m-0 mt-3 flex list-disc flex-col gap-1 pl-5 text-[15px] font-semibold leading-snug">
-            {changes.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
+        {!level.boss && (
+          <section aria-label="How to earn stars">
+            <h3 className="m-0 mb-2 font-ft-display text-[17px] font-normal">Avoid last place to pass</h3>
+            <ul className="m-0 grid list-none gap-2 p-0 text-[15px] font-bold">
+              {(["Pass using a Trick", "Pass without Tricks", "Win without Tricks"] as const).map((line, i) => (
+                <li key={line} className="flex items-center gap-3">
+                  <StarRow earned={i + 1} size={16} />
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <p className="mb-0 mt-2 text-sm">A Starting Joker counts only if it changes your hand.</p>
+          </section>
+        )}
 
         {chips.length > 0 && (
           <div>
@@ -181,26 +131,30 @@ export function LevelSheetView({
           </div>
         )}
 
+        {unlocked && (
+          <section aria-label="Equip Tricks" className="grid gap-2">
+            <h3 className="m-0 font-ft-display text-[17px]">Tricks · {selected.length}/2 equipped</h3>
+            <p className="m-0 text-sm">Keep each Trick forever. Use each once per game.{level.boss ? " Swap the boss defaults below." : " Using one limits a pass to one star."}</p>
+            {offline && <p role="status">Challenge sync unavailable. Reconnect to sync your Tricks.</p>}
+            {options.map(k => (
+              <button key={k} type="button" aria-pressed={selected.includes(k)} onClick={() => toggle(k)}
+                disabled={selected.length === 2 && !selected.includes(k)}
+                className="rounded-xl border-2 border-ft-ink bg-ft-hero p-3 text-left text-white aria-pressed:bg-ft-gold aria-pressed:text-ft-ink disabled:opacity-60">
+                <strong>{selected.includes(k) ? "✓ " : "+ "}{TRICKS[k][0]}</strong>
+                <span className="block text-sm">{TRICKS[k][1]}</span>
+                {k === "swap" && selected.includes(k) && <span className="block text-sm italic">{GRANDMA_SWAP_TIP}</span>}
+              </button>
+            ))}
+            {Object.keys(challenges).filter(isChallenge).filter(k => !earned.includes(k)).map(k => (
+              <p key={k} className="m-0 text-sm">Unlock {TRICKS[k][0]} · {challenges[k]}</p>
+            ))}
+          </section>
+        )}
         <div className="sticky bottom-0 -mx-5 bg-ft-panel px-5 pb-2 pt-2">
           {unlocked ? (
             <div className="flex flex-col gap-2">
-              {picker.state === "row" && (
-                <div data-bring role="group" aria-label="Bring power-ups" className="flex flex-wrap items-center gap-2 pb-1">
-                  <span className="font-ft-display text-[17px]">Bring</span>
-                  {picker.options.map((o) => (
-                    <PillButton key={o.kind} variant="blue" size="sm" aria-pressed={on.has(o.kind)} className="min-h-11" onClick={() => toggle(o.kind)}>
-                      {o.label}
-                    </PillButton>
-                  ))}
-                </div>
-              )}
-              {picker.state === "blocked" && (
-                <p data-bring-blocked className="m-0 pb-1 text-[15px] font-bold">
-                  {picker.line}
-                </p>
-              )}
-              <PillButton variant="go" size="lg" className="w-full" onClick={() => onPlay(level.id, star, picker.state === "row" ? broughtFrom(inventory, on) : ZERO_POWER_UPS)}>
-                Play{star > 1 ? ` at star ${star}` : ""}
+              <PillButton variant="go" size="lg" className="w-full" onClick={() => onPlay(level.id, selected)}>
+                Play{selected.length ? " · " + selected.length + (selected.length === 1 ? " Trick" : " Tricks") : ""}
               </PillButton>
               {onWatch && rewatchBeat(level.id, progress) && (
                 <PillButton variant="secondary" size="lg" className="w-full" onClick={onWatch}>

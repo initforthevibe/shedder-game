@@ -20,6 +20,7 @@ export const PRISON_RULE_KEY: Record<string, keyof RuleConfig["prison"]> = {
 };
 
 export interface RoomConfigInput {
+  tableTricks?: boolean;
   preset: "basic" | "sa";
   /** Ignored: card games always use one deck. Kept so old clients that still send 2 are accepted. */
   deckCount?: 1 | 2;
@@ -58,6 +59,7 @@ export function buildRoomConfig(input: RoomConfigInput): RuleConfig {
   return {
     ...base,
     ...custom,
+    ...(input.tableTricks === true ? { tableTricks: true } : {}),
     cards: { ...base.cards, ...filterToKnownKeys(base.cards, sanitizeBooleans(input.cards)) },
     prison: { ...base.prison, ...filterToKnownKeys(base.prison, sanitizeBooleans(input.prison)) },
     timers: {

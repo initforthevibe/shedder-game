@@ -12,7 +12,7 @@ export { avatarRarity, type AvatarRarity };
  *   champ ............................. a "Winner of the month" title (monthWin)
  *   plunger ........................... a "Shithead of the month" title (shitheadOfMonth)
  *   cardshark / reaper / lordshithead . level 8 / 9 / 10 beaten, any star
- *   goose ............................. 3 stars on all eleven levels
+ *   goose ............................. all 15 stars and beat all six bosses
  */
 const JOURNEY_UNLOCK: Record<string, LockedAvatarKey> = {
   "legendary-card-shark": "cardshark",
@@ -28,7 +28,7 @@ export const UNLOCK_HINT: Record<LockedAvatarKey, string> = {
   cardshark: "Beat level 8 of the Journey",
   reaper: "Beat level 9 of the Journey",
   lordshithead: "Beat level 11 of the Journey",
-  goose: "Get 3 stars on all eleven levels",
+  goose: "Get all 15 stars and beat all six bosses",
 };
 
 /**

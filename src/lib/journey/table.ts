@@ -1,11 +1,12 @@
+import { available, countsFor, equip, KINDS, type Trick } from "./tricks";
 import type { RuleConfig } from "@/engine";
-import { STARTER_AVATARS, type AvatarKey } from "@/lib/avatars";
+import { STARTER_AVATARS } from "@/lib/avatars";
 import { PRACTICE_BOT_IDS, PRACTICE_YOU_ID, type PracticeSeat } from "@/lib/game/practiceBots";
 import { bossEdgeFor, formatAtStar, type BossEdge } from "./bossEdge";
 import { levelDifficulty, STARS, type BotDifficulty, type Star } from "./difficulty";
 import { formatOf, formatProblem, type JourneyFormat } from "./format";
 import { levelById, type JourneyLevel } from "./levels";
-import { grantFor, powerUpsAllowed, startJokerOffered, ZERO_POWER_UPS, type PowerUpCounts } from "./powerUps";
+import { powerUpsAllowed, startJokerOffered, ZERO_POWER_UPS, type PowerUpCounts } from "./powerUps";
 import { ruleSetForLevel } from "./tiers";
 
 /**
@@ -15,6 +16,8 @@ import { ruleSetForLevel } from "./tiers";
  * rule (the lowest plain card), not a seat order.
  */
 export interface JourneyTable {
+  /** Absent on saves made before the boss rebalance. */
+  balanceVersion?: 2;
   level: JourneyLevel;
   star: Star;
   /** The level's format (DEV-714): standard, duel or series, and the deck count. */
@@ -26,12 +29,14 @@ export interface JourneyTable {
   edge: BossEdge;
   /** The power-ups the player brings into this game (DEV-1165); zeros where none are allowed. */
   brought: PowerUpCounts;
+  /** Absent on legacy consumable saves. */
+  equipped?: Trick[];
 }
 
 /** What may really be brought: nothing at level 5 star 3, no Starting Joker where the deck has no jokers. */
 function broughtFor(level: JourneyLevel, star: Star, wanted: PowerUpCounts | undefined): PowerUpCounts {
   if (!wanted || !powerUpsAllowed(level.id, star)) return { ...ZERO_POWER_UPS };
-  return { ...wanted, startJokers: startJokerOffered(level) ? wanted.startJokers : 0 };
+  return { ...wanted, startJokers: startJokerOffered(level, star) ? wanted.startJokers : 0 };
 }
 
 type Rand = () => number;
@@ -46,7 +51,7 @@ export function journeyTable(
   levelId: number,
   star: number,
   random: Rand = Math.random,
-  options: { youAvatar?: string; brought?: PowerUpCounts } = {},
+  options: { youAvatar?: string; brought?: PowerUpCounts; equipped?: Trick[] } = {},
 ): JourneyTable | null {
   const level = levelById(levelId);
   if (!level) return null;
@@ -58,7 +63,7 @@ export function journeyTableFor(
   level: JourneyLevel,
   star: number,
   random: Rand = Math.random,
-  options: { youAvatar?: string; brought?: PowerUpCounts } = {},
+  options: { youAvatar?: string; brought?: PowerUpCounts; equipped?: Trick[] } = {},
 ): JourneyTable | null {
   if (!(STARS as readonly number[]).includes(star)) return null;
   if (formatProblem(level) !== null) return null;
@@ -76,11 +81,13 @@ export function journeyTableFor(
   const free = STARTER_AVATARS.map((a) => a.key).filter((k) => !worn.has(k));
   const youAvatar = options.youAvatar ?? free[Math.floor(random() * free.length)];
 
+  const equipped = options.equipped && equip(options.equipped, available(level, KINDS));
   const seats: PracticeSeat[] = [
     { profile_id: PRACTICE_YOU_ID, display_name: "You", avatar: youAvatar },
     ...order.map((bot, i) => ({ profile_id: PRACTICE_BOT_IDS[i], display_name: bot.name, avatar: bot.avatar })),
   ];
   return {
+    balanceVersion: 2,
     level,
     star: s,
     format: formatAtStar(level, s, formatOf(level)),
@@ -88,6 +95,7 @@ export function journeyTableFor(
     config,
     difficulty: levelDifficulty(level, s),
     edge: bossEdgeFor(level, s),
-    brought: broughtFor(level, s, options.brought),
+    equipped,
+    brought: equipped ? countsFor(equipped) : broughtFor(level, s, options.brought),
   };
 }

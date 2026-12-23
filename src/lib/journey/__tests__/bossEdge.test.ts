@@ -20,7 +20,7 @@ function seedWithJokersInDraw(level: ReturnType<typeof levelById>): string {
 
 describe("the boss edge (DEV-1165: fair, half the deck's jokers)", () => {
   it("is half the level deck's jokers, with a rematch at star 3, and only for bosses", () => {
-    const jokers: Record<number, number> = { 5: 2, 6: 1, 8: 2, 9: 1, 10: 3, 11: 2 };
+    const jokers: Record<number, number> = { 5: 2, 6: 1, 8: 2, 9: 2, 10: 3, 11: 3 };
     for (const [id, n] of Object.entries(jokers)) {
       const lv = levelById(Number(id))!;
       expect(bossEdgeFor(lv, 1)).toEqual({ jokers: n });

@@ -61,23 +61,26 @@ export function difficultyFor(level: number, star: Star): BotDifficulty {
  * star). A duel bot instead plays like an average human (swaps its best cards face-up, spends a joker or burn
  * on a big pile, answers jokers) and, by level and star, forces the human to pick up when its hand allows it.
  *
- *   forcePickUp = round2(clamp(DUEL_FORCE_BASE + DUEL_FORCE_SPAN * hardness(level, star), 0, 1))
- *
- * Tuned with the harness (`npm run journey:sim`, the duel table) to the star targets 30 / 20 / 12%.
+ * New games use the base rules. Tune forcing separately from face-down luck.
  */
 export const DUEL_FORCE_BASE = 0.4;
 export const DUEL_FORCE_SPAN = 0.6;
 
+const BASE_FORCE: Partial<Record<number, number>> = { 5: 0.2, 8: 0.4, 11: 0.65 };
+
 export function duelDifficultyFor(level: number, star: Star): BotDifficulty {
+  const base = round2(clamp01(DUEL_FORCE_BASE + DUEL_FORCE_SPAN * hardness(level, star)));
   return {
     ...ZERO_DIFFICULTY,
+    // Glitter still spends reserve cards early. Harambe now holds them.
+    ...(star === 1 && level === 5 ? { spendEarlyChance: 0.25 } : {}),
     focusOnHuman: 1,
     jokerCounterRate: 1,
     swapWell: 1,
     spendBigPile: 1,
-    forcePickUp: round2(clamp01(DUEL_FORCE_BASE + DUEL_FORCE_SPAN * hardness(level, star))),
+    forcePickUp: star === 1 ? BASE_FORCE[level] ?? base : base,
     holdPowers: 1,
-    luckyFlip: round2(clamp01(DUEL_FORCE_BASE + DUEL_FORCE_SPAN * hardness(level, star))),
+    luckyFlip: base,
   };
 }
 

@@ -160,6 +160,7 @@ export function rulesetInput(
 
 /** The setup form's state: shared by /play, the practice setup and the style guide. */
 export interface GameConfigState {
+  tableTricks?: boolean;
   ruleset: SetupChoice;
   /** The Custom editor's table; null until Custom is first picked (it then starts from the preset shown). */
   custom: CustomRuleset | null;
@@ -362,6 +363,7 @@ export function configInput(state: GameConfigState): RoomConfigInput & { savedRu
     ...(savedRulesetId && state.saved ? { savedRulesetId, name: state.saved.name } : {}),
     deckCount: 1,
     turnSeconds: state.turnSeconds,
+    ...(state.tableTricks ? { tableTricks: true } : {}),
     prison: state.prison,
   };
 }
@@ -374,6 +376,7 @@ export function configInput(state: GameConfigState): RoomConfigInput & { savedRu
  */
 export function configStateOf(
   ruleset: (Pick<RuleConfig, "cards" | "powers" | "jokers" | "deckCount"> & {
+    tableTricks?: boolean;
     timers?: { turnMs?: number };
     prison?: object;
   }) | null | undefined,
@@ -391,6 +394,7 @@ export function configStateOf(
     custom,
     saved: null,
     stealing,
+    ...(ruleset.tableTricks ? { tableTricks: true } : {}),
     turnSeconds: Math.round((ruleset.timers?.turnMs ?? 60000) / 1000),
     prison: Object.fromEntries(
       Object.entries(ruleset.prison ?? {}).filter((e): e is [string, boolean] => typeof e[1] === "boolean"),

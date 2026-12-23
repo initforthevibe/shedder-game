@@ -35,7 +35,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const db = createServiceClient();
   const { data: room, error: roomErr } = await db
     .from("rooms")
-    .select("id, host_id, status, series_started_at")
+    .select("id, host_id, status, league_id, series_started_at")
     .eq("id", roomId)
     .maybeSingle();
   if (roomErr || !room) return jsonError(404, "room not found");
@@ -49,6 +49,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const railField = parseRailEnabledField(fields.railEnabled);
   if (!railField.ok) return jsonError(422, "railEnabled must be true or false");
 
+  if (room.league_id && fields.tableTricks === true) return jsonError(422, "Tricks are only available in private rooms");
   const built = await roomConfigFromFields(db, user.id, fields);
   if (!built.ok) return jsonError(built.status, built.error);
 

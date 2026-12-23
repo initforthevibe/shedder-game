@@ -104,7 +104,10 @@ describe("GET /api/leagues/mine", () => {
     world.user = { id: ME };
   });
 
-  it("adds pendingRequests for leagues the viewer admins only, with one query on the requests table", async () => {
+  it("adds pendingRequests for leagues the viewer admins only, with one query on the requests table", async ({ onTestFinished }) => {
+    // GET checks expiry against the system clock, while ago() uses NOW.
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const w = build([
       req(L_ADMIN, "pending", ago(1)),
       req(L_ADMIN, "pending", ago(2)),

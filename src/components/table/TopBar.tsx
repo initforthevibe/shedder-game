@@ -77,6 +77,7 @@ export function TopBar({
   roomCode,
   isPractice,
   title: titleOverride,
+  extra,
   chatUnread,
   onOpenSheet,
   layout = "phone",
@@ -85,6 +86,7 @@ export function TopBar({
   isPractice: boolean;
   /** A title that replaces the practice or room one (the journey names its level here). */
   title?: string;
+  extra?: React.ReactNode;
   chatUnread: boolean;
   onOpenSheet: (sheet: "chat" | "rules" | "menu") => void;
   layout?: TableLayout;
@@ -111,6 +113,7 @@ export function TopBar({
       <header className="pointer-events-none absolute inset-x-0 top-0 z-[35] flex items-start justify-end gap-2 px-5 pt-3">
         <h2 className="sr-only">{title}</h2>
         <span className="pointer-events-auto flex gap-2">
+          {extra}
           {keys}
         </span>
       </header>
@@ -119,6 +122,7 @@ export function TopBar({
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 pl-5 pr-3.5">
       <h2 className="mr-auto min-w-0 truncate font-ft-display text-[19px] font-normal leading-tight">{title}</h2>
+      {extra}
       {layout === "phone" && keys}
     </header>
   );

@@ -10,7 +10,7 @@ import { bestStarOf, type JourneyProgress } from "./progress";
  * what the player brought into games; inventory is earned minus spent, never below 0.
  */
 export type PowerUpKind = "blockers" | "draws" | "startJokers";
-export type PowerUpCounts = Record<PowerUpKind, number>;
+export type PowerUpCounts = Record<PowerUpKind, number> & { otherUses?: number };
 
 export const ZERO_POWER_UPS: PowerUpCounts = { blockers: 0, draws: 0, startJokers: 0 };
 
@@ -148,6 +148,7 @@ export function usedIn(events: readonly GameEvent[], seat: number): PowerUpCount
 /** Per-kind sum. */
 export function addCounts(a: PowerUpCounts, b: PowerUpCounts): PowerUpCounts {
   return {
+    ...((a.otherUses || b.otherUses) && { otherUses: (a.otherUses ?? 0) + (b.otherUses ?? 0) }),
     blockers: a.blockers + b.blockers,
     draws: a.draws + b.draws,
     startJokers: a.startJokers + b.startJokers,
@@ -159,9 +160,14 @@ export function powerUpsAllowed(levelId: number, star: Star): boolean {
   return !(levelId === 5 && star === 3);
 }
 
-/** A Starting Joker is offered only where the level's deck has jokers. */
-export function startJokerOffered(level: JourneyLevel): boolean {
-  return jokerCount(level.base) > 0;
+/** Each one-star boss attempt gets its own boost, separate from inventory. */
+export function hasBossBoost(level: JourneyLevel, star: Star): boolean {
+  return star === 1 && !!level.boss && jokerCount(level.base) > 0;
+}
+
+/** Never offer a second Starting Joker when the attempt already includes one. */
+export function startJokerOffered(level: JourneyLevel, star: Star): boolean {
+  return jokerCount(level.base) > 0 && !hasBossBoost(level, star);
 }
 
 /** The engine grant for the power-ups brought into a game. */
@@ -170,6 +176,26 @@ export function grantFor(brought: PowerUpCounts): PowerUpGrant {
     blockers: brought.blockers,
     draws: brought.draws,
     startJoker: brought.startJokers > 0,
+  };
+}
+
+export function journeyGrant(level: JourneyLevel, star: Star, brought: PowerUpCounts): PowerUpGrant {
+  const grant = grantFor(brought);
+  if (!hasBossBoost(level, star)) return grant;
+  return { ...grant, blockers: grant.blockers + 1, startJoker: true };
+}
+
+/** Free uses come first. Only the shortfall below the original paid balance
+ * counts as spent, including when a device has no events from earlier turns. */
+export function inventoryUsed(
+  brought: PowerUpCounts,
+  remaining: { blockers: number; draws: number } | null | undefined,
+  startJokerDealt: boolean,
+): PowerUpCounts {
+  return {
+    blockers: Math.max(0, brought.blockers - (remaining?.blockers ?? 0)),
+    draws: Math.max(0, brought.draws - (remaining?.draws ?? 0)),
+    startJokers: brought.startJokers > 0 && startJokerDealt ? 1 : 0,
   };
 }
 
@@ -202,5 +228,5 @@ export function seriesBrought(brought: PowerUpCounts, usedSoFar: PowerUpCounts, 
 
 /** Every kind summed (the anonymous `powerUps` analytics number). */
 export function totalUsed(used: PowerUpCounts): number {
-  return used.blockers + used.draws + used.startJokers;
+  return used.blockers + used.draws + used.startJokers + (used.otherUses ?? 0);
 }

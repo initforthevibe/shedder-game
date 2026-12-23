@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { journeyTracker } from "@/lib/analytics/journey";
 import GameTableView from "@/components/play/GameTableView";
 import type { GameEvent } from "@/engine/types";
-import type { Star } from "@/lib/journey/difficulty";
-import { addCounts, gameUsed, seriesBrought, ZERO_POWER_UPS, type PowerUpCounts } from "@/lib/journey/powerUps";
+import { addCounts, inventoryUsed, seriesBrought, ZERO_POWER_UPS, type PowerUpCounts } from "@/lib/journey/powerUps";
 import type { JourneyProgress } from "@/lib/journey/progress";
 import { YOU } from "@/lib/journey/result";
 import { backdropFor } from "@/lib/journey/roadView";
@@ -20,12 +20,23 @@ import {
 } from "@/lib/journey/series";
 import type { JourneyTable } from "@/lib/journey/table";
 import { useJourneyGame } from "@/lib/game/useJourneyGame";
+import { TrickButton } from "./TrickButton";
+import type { Challenge } from "@/lib/journey/tricks";
 import { JourneyResult } from "./JourneyResult";
 import { SeriesBreakView } from "./SeriesBreakView";
 import { useLayoutKind } from "./useLayoutKind";
 
+import type { DealRecovery } from "@/lib/game/practiceRecovery";
+import type { JourneySave } from "@/lib/journey/recovery";
+
+interface Recovery {
+  resume?: JourneySave;
+  save: (snapshot: JourneySave | null) => void;
+}
+
 interface Callbacks {
-  onRetry: (star: Star) => void;
+  onUnlock: (ids: Challenge[]) => void;
+  onRetry: (clean: boolean) => void;
   onRoad: () => void;
 }
 
@@ -39,19 +50,38 @@ interface Callbacks {
 export default function JourneyGame({
   table,
   before,
-  ...callbacks
+  resume,
+  save: persist,
+  analytics,
+  onRoad,
+  onRetry,
+  onUnlock,
 }: {
   table: JourneyTable;
+  analytics: boolean;
   /** The progress when this game started (the result screen compares against it). */
   before: JourneyProgress;
-} & Callbacks) {
-  if (table.format.kind === "series") return <JourneySeries table={table} before={before} {...callbacks} />;
+} & Callbacks & Recovery) {
+  const [tracker] = useState(() => journeyTracker(table, before, resume, analytics));
+  const save: Recovery["save"] = snapshot => {
+    persist(snapshot);
+    if (snapshot) tracker.checkpoint(snapshot.deal.state);
+  };
+  const callbacks = {
+    onUnlock,
+    onFinish: tracker.finish,
+    onRoad: () => { tracker.quit(); onRoad(); },
+    onRetry: (clean: boolean) => { tracker.retry(clean); onRetry(clean); },
+  };
+  if (table.format.kind === "series") return <JourneySeries resume={resume} save={save} table={table} before={before} {...callbacks} />;
   return (
     <JourneyTableGame
       table={table}
-      renderGameOver={(finishedOrder, used) => (
-        <JourneyResult level={table.level.id} star={table.star} finishedOrder={finishedOrder} before={before} used={used} {...callbacks} />
+      recovery={{ resume: resume?.deal, save: (deal) => save({ table, before, deal }) }}
+      renderGameOver={(finishedOrder, used, revealed) => (
+        <JourneyResult onRecorded={() => save(null)} players={table.seats.length} revealed={revealed} level={table.level.id} star={table.star} finishedOrder={finishedOrder} before={before} used={used} {...callbacks} />
       )}
+      onUnlock={callbacks.onUnlock}
       onQuit={callbacks.onRoad}
     />
   );
@@ -61,31 +91,40 @@ export default function JourneyGame({
 function JourneyTableGame({
   table,
   title,
+  recovery,
   renderGameOver,
+  onUnlock,
   onQuit,
 }: {
   table: JourneyTable;
   /** The table title; defaults to "Level N · Title". */
   title?: string;
-  /** `used`: the power-ups this game used (all its events, plus a dealt Starting Joker). */
-  renderGameOver: (finishedOrder: readonly string[], used: PowerUpCounts) => ReactNode;
+  recovery: DealRecovery;
+  /** Includes Tricks used before an interruption. */
+  renderGameOver: (finishedOrder: readonly string[], used: PowerUpCounts, revealed: boolean) => ReactNode;
+  onUnlock: Callbacks["onUnlock"];
   onQuit: () => void;
 }) {
   const [lastEvents, setLastEvents] = useState<{ events: GameEvent[]; seq: number }>({ events: [], seq: 0 });
   const seqRef = useRef(0);
-  // Every event of this game (a new key deals a new game, so this starts empty): the power-ups used are counted from all of them.
-  const [allEvents, setAllEvents] = useState<GameEvent[]>([]);
   const onEvents = useCallback((events: GameEvent[]) => {
     setLastEvents({ events, seq: ++seqRef.current });
-    setAllEvents((prev) => [...prev, ...events]);
   }, []);
 
-  const game = useJourneyGame(table, onEvents);
+  const game = useJourneyGame(table, onEvents, recovery);
+  useEffect(() => {
+    if (game.earned?.length) onUnlock(game.earned);
+  }, [game.earned, onUnlock]);
+  const used = inventoryUsed(table.brought, game.view?.myPowerUps, game.startJokerDealt);
+  if (game.tricks) used.otherUses = game.tricks.used.length;
 
   return (
     <div className="relative">
       <GameTableView
         game={game}
+        tableExtra={game.tricks && table.equipped?.length && !game.view?.finishedOrder.includes(YOU) ? (
+          <TrickButton options={game.tricks} equipped={table.equipped} play={game.playStoryTrick} />
+        ) : null}
         lastEvents={lastEvents}
         players={table.seats}
         roomId="journey"
@@ -99,26 +138,27 @@ function JourneyTableGame({
         forcedSkin={bossSkinFor(table.level.id) ?? undefined}
         tableTitle={title ?? `Level ${table.level.id} · ${table.level.title}`}
         onQuit={onQuit}
-        renderGameOver={({ finishedOrder }) => renderGameOver(finishedOrder, gameUsed(allEvents, game.startJokerDealt))}
+        finishOnExit={table.format.kind !== "series"}
+        renderGameOver={({ finishedOrder, revealed }) => renderGameOver(finishedOrder, used, revealed)}
       />
     </div>
   );
 }
 
 /**
- * A best-of-3 level (DEV-714): the series lives here, in memory. Each game is a fresh table (a new
+ * A best-of-3 level (DEV-714): the score is saved alongside each deal. Each game is a fresh table (a new
  * key); after a game that does not decide the series the break screen shows the score and deals
  * the next one. Once someone has 2 wins the journey result shows, computed from the series order
  * (`seriesFinishOrder`: you first only when you won the series), so the level counts only for a
  * won series. Quitting goes back to the road and drops the series.
  */
-function JourneySeries({ table, before, ...callbacks }: { table: JourneyTable; before: JourneyProgress } & Callbacks) {
+function JourneySeries({ table, before, resume, save, ...callbacks }: { table: JourneyTable; before: JourneyProgress; onFinish: ReturnType<typeof journeyTracker>["finish"] } & Callbacks & Recovery) {
   const { desktop } = useLayoutKind();
   const players = useMemo(() => table.seats.map((s) => s.profile_id), [table.seats]);
   const names = useMemo(() => Object.fromEntries(table.seats.map((s) => [s.profile_id, s.display_name])), [table.seats]);
-  const [series, setSeries] = useState<SeriesState>(() => createSeries(players, table.format.bestOf ?? 3));
+  const [series, setSeries] = useState<SeriesState>(() => resume?.series?.score ?? createSeries(players, table.format.bestOf ?? 3));
   // Best of 3 shares one pool (DEV-1165): what the finished games used so far.
-  const [usedSoFar, setUsedSoFar] = useState<PowerUpCounts>(ZERO_POWER_UPS);
+  const [usedSoFar, setUsedSoFar] = useState<PowerUpCounts>(resume?.series?.used ?? ZERO_POWER_UPS);
   const gameTable = useMemo(
     () => ({ ...table, brought: seriesBrought(table.brought, usedSoFar, series.games.length) }),
     [table, usedSoFar, series.games.length],
@@ -130,14 +170,22 @@ function JourneySeries({ table, before, ...callbacks }: { table: JourneyTable; b
     <JourneyTableGame
       key={series.games.length}
       table={gameTable}
+      recovery={{
+        resume: resume?.series?.score.games.length === series.games.length ? resume.deal : undefined,
+        save: (deal) => save({ table, before, deal, series: { score: series, used: usedSoFar } }),
+      }}
       title={title}
+      onUnlock={callbacks.onUnlock}
       onQuit={callbacks.onRoad}
-      renderGameOver={(finishedOrder, used) => {
+      renderGameOver={(finishedOrder, used, revealed) => {
         const after = seriesReducer(series, { type: "gameFinished", finishedOrder });
         const total = addCounts(usedSoFar, used);
         if (seriesDone(after)) {
           return (
             <JourneyResult
+              onRecorded={() => save(null)}
+              players={table.seats.length}
+              revealed={revealed}
               level={table.level.id}
               star={table.star}
               finishedOrder={seriesFinishOrder(after, YOU) ?? finishedOrder}

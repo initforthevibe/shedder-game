@@ -4,12 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run story:baseline && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "journey:sim": "JOURNEY_SIM=1 vitest run src/lib/journey/__tests__/sim.test.ts --reporter=verbose"
+    "journey:sim": "JOURNEY_SIM=1 vitest run src/lib/journey/__tests__/sim.test.ts src/lib/journey/__tests__/fullSim.test.ts --reporter=verbose",
+    "story:baseline": "node scripts/story-baseline.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
@@ -26,6 +27,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "playwright": "^1.60.0",

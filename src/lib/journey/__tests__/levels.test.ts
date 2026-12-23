@@ -121,8 +121,9 @@ describe("the eleven levels", () => {
     }
     expect(p(8).jokers).toBe(4);
     expect(p(9).prison.reverseOnDoubles).toBe(true);
+    expect(p(9).jokers).toBe(4);
     expect(p(10).jokers).toBe(6);
-    expect(p(11).jokers).toBe(4);
+    expect(p(11).jokers).toBe(6);
     expect(p(11).prison.tenOnLow).toBe(true);
     // no star-1 base has the star 2 / 3 house rules on
     for (const l of LEVELS) {

@@ -97,7 +97,23 @@ describe("mapStepReducer", () => {
   const end = (s: StepState, held: "up" | "down" | null = null, frontier = 5) => mapStepReducer(s, { type: "walkEnd", held, frontier });
 
   it("starts standing still on the given stop", () => {
-    expect(s0).toEqual({ at: 3, walk: null, queued: null, bump: null });
+    expect(s0).toEqual({ at: 3, followStart: true, walk: null, queued: null, bump: null });
+  });
+
+  it("follows local then cloud progress even if a step was blocked while loading", () => {
+    const loading = step(initialSteps(1), "down", 1);
+    const local = mapStepReducer(loading, { type: "syncStart", at: 4 });
+    expect(local).toEqual(initialSteps(4));
+    expect(mapStepReducer(local, { type: "syncStart", at: 11 })).toEqual(initialSteps(11));
+  });
+
+  it("preserves manual navigation and victory landings when progress arrives late", () => {
+    const walking = step(s0, "up");
+    const jumping = mapStepReducer(s0, { type: "jump", to: 1, frontier: 3 });
+    const victory = mapStepReducer(s0, { type: "place", at: 4 });
+    for (const state of [walking, end(walking), jumping, end(jumping), victory]) {
+      expect(mapStepReducer(state, { type: "syncStart", at: 7 })).toBe(state);
+    }
   });
 
   it("starts a one-hop walk and arrives at its end", () => {

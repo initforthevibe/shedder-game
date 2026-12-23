@@ -115,8 +115,10 @@ export interface GameTableViewProps {
   forcedSkin?: TableSkinId;
   /** The top bar title (the journey names its level; practice and rooms use their own). */
   tableTitle?: string;
-  /** The journey replaces the game-over screen with its own result screen. */
-  renderGameOver?: (ctx: { finishedOrder: readonly string[]; players: PlayerInfo[] }) => ReactNode;
+  tableExtra?: ReactNode;
+  /** Single-game Story results save at exit and reveal after the last animation. */
+  finishOnExit?: boolean;
+  renderGameOver?: (ctx: { finishedOrder: readonly string[]; players: PlayerInfo[]; revealed: boolean }) => ReactNode;
   /** Journey games report their own events, so they are not counted as practice games finished. */
   trackFinish?: boolean;
   /** Counts a finished game of a signed-in player per day (DEV-677): practice and journey only. */
@@ -146,7 +148,7 @@ export interface GameTableViewProps {
 
 const NO_RAIL_LOG: FeedLogLine[] = [];
 
-export default function GameTableView({ game, lastEvents, players = [], roomId, gameId = "", hostId = "", currentUserId = "", roomCode, disableChat = false, onPlayAgain, onQuit, previousHolderId = null, onFinished, onBackToLobby, seriesOn = false, backdrop, forcedSkin, tableTitle, renderGameOver, trackFinish = true, activityMode, railStrip, railRoomId = "", leagueRail = false, railAudience = "members", railGuest = false }: GameTableViewProps) {
+export default function GameTableView({ game, lastEvents, players = [], roomId, gameId = "", hostId = "", currentUserId = "", roomCode, disableChat = false, onPlayAgain, onQuit, previousHolderId = null, onFinished, onBackToLobby, seriesOn = false, backdrop, forcedSkin, tableTitle, tableExtra, finishOnExit, renderGameOver, trackFinish = true, activityMode, railStrip, railRoomId = "", leagueRail = false, railAudience = "members", railGuest = false }: GameTableViewProps) {
   const rail = railStrip !== undefined;
   const ownSkin = useTableSkin();
   const shownSkin = effectiveSkin(forcedSkin ?? null, ownSkin.skin);
@@ -235,7 +237,8 @@ export default function GameTableView({ game, lastEvents, players = [], roomId, 
   const viewLoaded = !!view;
   // Reports game_finished once per finished game for this viewer (anonymous, see lib/analytics).
   useTrackGameFinished({ view: trackFinish ? view : null, practice: disableChat === true });
-  useRecordPlayActivity({ view, mode: activityMode ?? null });
+  const exited = Boolean(finishOnExit && view?.finishedOrder.includes(currentUserId));
+  useRecordPlayActivity({ view, mode: activityMode ?? null, exited });
 
   // The winner's confetti: fires on the render where the finished list goes
   // from empty to starting with you. The previous list is kept in state and compared during
@@ -1122,7 +1125,8 @@ export default function GameTableView({ game, lastEvents, players = [], roomId, 
 
   const actInterrupt = actInterruptKey(view, legal) !== null;
   // The game-over screen waits for a running showdown to end.
-  const showGameOver = view.phase === "finished" && !showdown && !burn;
+  const revealed = !showdown && !burn;
+  const showGameOver = (exited || view.phase === "finished") && revealed;
 
   return (
     <div className={`relative min-h-screen overflow-hidden bg-ft-felt`}>
@@ -1136,7 +1140,7 @@ export default function GameTableView({ game, lastEvents, players = [], roomId, 
           style={{ backgroundImage: `url(${backdrop})` }}
         />
       )}
-      {showGameOver && renderGameOver && renderGameOver({ finishedOrder: view.finishedOrder, players: shownPlayers })}
+      {(exited || showGameOver) && renderGameOver?.({ finishedOrder: view.finishedOrder, players: shownPlayers, revealed })}
       {showGameOver && !renderGameOver && (
         <GameOver
           finishedOrder={view.finishedOrder}
@@ -1236,6 +1240,7 @@ export default function GameTableView({ game, lastEvents, players = [], roomId, 
         roomCode={roomCode}
         isPractice={disableChat === true}
         title={tableTitle}
+        extra={tableExtra}
         loadProfile={chatOff ? undefined : fetchPlayerCard}
         railStrip={railStrip}
         gameOver={showGameOver}

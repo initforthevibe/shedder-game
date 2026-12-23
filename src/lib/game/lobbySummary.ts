@@ -6,6 +6,7 @@ import { HOUSE_RULE_KEYS_HIDDEN, tableLevel, type TableLevel } from "./tableLeve
 
 /** The parts of a stored room ruleset the lobby reads (the full engine config is a superset). */
 export interface LobbyRuleset {
+  tableTricks?: boolean;
   timers?: { turnMs?: number };
   prison?: object;
   cards?: object;
@@ -43,6 +44,7 @@ export function lobbySummary(ruleset: LobbyRuleset | null | undefined): LobbySum
     houseRules: [
       // Stealing (the house rule kept in `cards`) leads the list, as it does in the setup.
       ...(stealingOf((ruleset?.cards ?? {}) as { fourKindSteal?: boolean; counterEight?: boolean }) ? [STEALING_RULE.title] : []),
+      ...(ruleset?.tableTricks ? ["Tricks"] : []),
       ...Object.entries(ruleset?.prison ?? {})
         // The two table-lock keys are read through tableLocked below (a stored legacy table has only
         // the old looseTableau switch, with the opposite meaning).

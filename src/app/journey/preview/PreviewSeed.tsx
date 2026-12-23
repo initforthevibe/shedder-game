@@ -40,7 +40,7 @@ export default function PreviewSeed() {
   const clip = playing?.kind === "clip" ? clipOf(playing.id) : undefined;
   return (
     <>
-      <JourneyApp />
+      <JourneyApp account="preview" />
       <div className="fixed bottom-3 right-3 z-[60] text-[14px]">
         <button type="button" onClick={() => setOpen((v) => !v)} className="rounded-full bg-black/80 px-4 py-2 font-bold text-white">
           Story ({SCENE_IDS.length})

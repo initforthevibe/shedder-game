@@ -2,7 +2,7 @@ import { monthAwards, type MonthAward, type PoolResult } from "./months";
 import { INVITE_GOAL } from "./invites";
 import { dayStreak, dayStreakReachedAt, inPlayOrder, winStreak, winStreakReachedAt, type Streak } from "./streaks";
 import { levelProgress, xpForGame, type LevelProgress } from "./xp";
-import { bestStarOf, type JourneyProgress } from "@/lib/journey/progress";
+import { fullyCompleted, bestStarOf, type JourneyProgress } from "@/lib/journey/progress";
 import { LEVEL_COUNT } from "@/lib/journey/levels";
 
 export type AchievementId =
@@ -236,7 +236,7 @@ export function journeyAchievements({ progress, firstWonAt = {}, updatedAt = {} 
   const levels = Array.from({ length: LEVEL_COUNT }, (_, i) => i + 1);
   const withStar = (min: number) => levels.filter((l) => bestStarOf(progress, l) >= min);
   const beat = (level: number) => bestStarOf(progress, level) >= 1;
-  const allThree = levels.every((l) => bestStarOf(progress, l) === 3);
+  const complete = fullyCompleted(progress);
   const one = (id: AchievementId, name: string, description: string, earned: boolean, earnedAt: string | null): Achievement => ({
     id,
     name,
@@ -250,8 +250,8 @@ export function journeyAchievements({ progress, firstWonAt = {}, updatedAt = {} 
     one("firstSteps", "First steps", "Beat level 1 of the Journey.", beat(1), firstWonAt[1] ?? null),
     one("halfway", "Halfway there", "Beat level 5 of the Journey.", beat(5), firstWonAt[5] ?? null),
     one("roadsEnd", "Road's end", "Beat level 11 of the Journey.", beat(LEVEL_COUNT), firstWonAt[LEVEL_COUNT] ?? null),
-    one("hardMode", "Hard mode", "Beat a level at 2 stars.", withStar(2).length > 0, earliest(withStar(2).map((l) => updatedAt[l]))),
-    one("perfectionist", "Perfectionist", "Beat a level at 3 stars.", withStar(3).length > 0, earliest(withStar(3).map((l) => updatedAt[l]))),
-    one("goldStandard", "Gold standard", "Get 3 stars on all eleven levels.", allThree, allThree ? latest(levels.map((l) => updatedAt[l])) : null),
+    one("hardMode", "Hard mode", "Earn at least 2 stars on a table.", withStar(2).length > 0, earliest(withStar(2).map((l) => updatedAt[l]))),
+    one("perfectionist", "Perfectionist", "Win a table without using a Trick.", withStar(3).length > 0, earliest(withStar(3).map((l) => updatedAt[l]))),
+    one("goldStandard", "Gold standard", "Earn all 15 stars and beat all six bosses.", complete, complete ? latest(levels.map((l) => updatedAt[l])) : null),
   ];
 }

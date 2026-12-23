@@ -17,21 +17,21 @@ describe("who won", () => {
 });
 
 describe("journeyResult", () => {
-  test("a first win at level 1: the outro, one star, Next level and the star-2 retry, First steps revealed", () => {
+  test("a clean first win immediately earns three stars and opens the next level", () => {
     const r = journeyResult({ level: 1, star: 1, finishedOrder: WIN, before: {}, seen: new Set() })!;
     expect(r.won).toBe(true);
     expect(r.outro?.text).toBeTruthy();
     expect(r.lostLine).toBeNull();
-    expect(r.bestStar).toBe(1);
+    expect(r.bestStar).toBe(3);
     expect(r.improved).toBe(true);
     expect(r.nextLevel).toBe(2);
-    expect(r.retryStar).toBe(2);
-    expect(r.rewards).toEqual(["journey-first-steps"]);
+    expect(r.canRetry).toBe(false);
+    expect(r.rewards).toEqual(["journey-first-steps", "journey-hard-mode", "journey-perfectionist"]);
   });
 
-  test("a win at star 3 has no retry star; a replay that does not raise the best is not an improvement", () => {
+  test("a three-star win has no retry prompt; a replay that does not raise the best is not an improvement", () => {
     const a = journeyResult({ level: 1, star: 3, finishedOrder: WIN, before: { 1: 2 }, seen: new Set() })!;
-    expect(a.retryStar).toBeNull();
+    expect(a.canRetry).toBe(false);
     expect(a.bestStar).toBe(3);
     const b = journeyResult({ level: 1, star: 1, finishedOrder: WIN, before: { 1: 3 }, seen: new Set() })!;
     expect(b.improved).toBe(false);
@@ -39,13 +39,13 @@ describe("journeyResult", () => {
     expect(b.rewards).toEqual([]);
   });
 
-  test("a loss: a kind line, retry the same star, no next level, no rewards, progress untouched", () => {
-    for (const order of [LOSE, SHITHEAD]) {
+  test("a loss: a kind line, offer a retry, no next level, no rewards, progress untouched", () => {
+    for (const order of [SHITHEAD, []]) {
       const r = journeyResult({ level: 2, star: 2, finishedOrder: order, before: { 1: 3, 2: 1 }, seen: new Set() })!;
       expect(r.won).toBe(false);
       expect(r.outro).toBeNull();
       expect(r.lostLine).toBeTruthy();
-      expect(r.retryStar).toBe(2);
+      expect(r.canRetry).toBe(true);
       expect(r.nextLevel).toBeNull();
       expect(r.rewards).toEqual([]);
       expect(r.bestStar).toBe(1);
@@ -80,7 +80,7 @@ describe("journeyResult", () => {
     expect(r.rewards).toEqual([]);
   });
 
-  test("a soft pass (DEV-713): level 1 at star 1 in 2nd place counts as one star, says Passed, opens level 2", () => {
+  test("second place without power-ups earns two stars and opens level 2", () => {
     const r = journeyResult({ level: 1, star: 1, finishedOrder: ["bot-1", "you", "bot-2", "bot-3"], before: {}, seen: new Set() })!;
     expect(r.won).toBe(true);
     expect(r.passedOnly).toBe(true);
@@ -88,11 +88,11 @@ describe("journeyResult", () => {
     expect(r.outro).toBeNull();
     expect(r.passedLine).toBeTruthy();
     expect(r.lostLine).toBeNull();
-    expect(r.bestStar).toBe(1);
+    expect(r.bestStar).toBe(2);
     expect(r.improved).toBe(true);
     expect(r.nextLevel).toBe(2);
-    expect(r.retryStar).toBe(2);
-    expect(r.rewards).toEqual(["journey-first-steps"]);
+    expect(r.canRetry).toBe(true);
+    expect(r.rewards).toEqual(["journey-first-steps", "journey-hard-mode"]);
   });
 
   test("a soft pass in 3rd place passes too; last on a soft level is still lost", () => {
@@ -106,13 +106,13 @@ describe("journeyResult", () => {
     expect(last.bestStar).toBe(0);
   });
 
-  test("a boss level or a higher star needs the win: 2nd place is lost", () => {
+  test("bosses require a win, legacy regular difficulties use placement", () => {
     const boss = journeyResult({ level: 5, star: 1, finishedOrder: ["bot-1", "you", "bot-2", "bot-3"], before: { 1: 1, 2: 1, 3: 1, 4: 1 }, seen: new Set() })!;
     expect(boss.won).toBe(false);
     expect(boss.passedOnly).toBe(false);
     const star2 = journeyResult({ level: 1, star: 2, finishedOrder: ["bot-1", "you", "bot-2", "bot-3"], before: { 1: 1 }, seen: new Set() })!;
-    expect(star2.won).toBe(false);
-    expect(star2.bestStar).toBe(1);
+    expect(star2.won).toBe(true);
+    expect(star2.bestStar).toBe(2);
   });
 
   test("a real win is never passedOnly and has the outro", () => {
@@ -147,44 +147,86 @@ describe("boss duels (DEV-1002)", () => {
   });
 });
 
-describe("journeyResult spend (DEV-1165)", () => {
+describe("Tricks on the first table", () => {
   const used = { blockers: 1, draws: 1, startJokers: 0 };
-  test("a win spends what was used", () => {
+  test("an assisted win unlocks Sneak Peek", () => {
     const r = journeyResult({ level: 1, star: 1, finishedOrder: WIN, before: {}, seen: new Set(), used })!;
-    expect(r.spend).toEqual(used);
+    expect(r.newTricks).toEqual(["peek"]);
   });
-  test("a loss spends nothing", () => {
+  test("a loss grants no level reward", () => {
     const r = journeyResult({ level: 1, star: 1, finishedOrder: SHITHEAD, before: {}, seen: new Set(), used })!;
     expect(r.won).toBe(false);
-    expect(r.spend).toEqual({ blockers: 0, draws: 0, startJokers: 0 });
+    expect(r.newTricks).toEqual([]);
   });
-  test("no used given: nothing is spent", () => {
+  test("a clean win also unlocks Sneak Peek", () => {
     const r = journeyResult({ level: 1, star: 1, finishedOrder: WIN, before: {}, seen: new Set() })!;
-    expect(r.spend).toEqual({ blockers: 0, draws: 0, startJokers: 0 });
+    expect(r.newTricks).toEqual(["peek"]);
   });
 });
 
-describe("newPowerUps (DEV-1165)", () => {
+describe("permanent level unlocks", () => {
   const chain = (n: number): JourneyProgress => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, 1])) as JourneyProgress;
   test("first pass of level 4 earns a Joker Blocker and a Starting Joker", () => {
     const r = journeyResult({ level: 4, star: 1, finishedOrder: WIN, before: chain(3), seen: new Set() })!;
-    expect(r.newPowerUps).toEqual({ blockers: 1, draws: 0, startJokers: 1 });
+    expect(r.newTricks).toEqual(["blockers", "startJokers"]);
   });
   test("a replay of level 4 earns nothing", () => {
     const r = journeyResult({ level: 4, star: 2, finishedOrder: WIN, before: chain(4), seen: new Set() })!;
-    expect(r.newPowerUps).toEqual({ blockers: 0, draws: 0, startJokers: 0 });
+    expect(r.newTricks).toEqual([]);
   });
-  test("first pass of level 3 earns 2 Extra Draws", () => {
+  test("first pass of level 3 unlocks Extra Draw", () => {
     const r = journeyResult({ level: 3, star: 1, finishedOrder: WIN, before: chain(2), seen: new Set() })!;
-    expect(r.newPowerUps).toEqual({ blockers: 0, draws: 2, startJokers: 0 });
+    expect(r.newTricks).toEqual(["draws"]);
   });
   test("a loss earns nothing", () => {
     const r = journeyResult({ level: 4, star: 1, finishedOrder: SHITHEAD, before: chain(3), seen: new Set() })!;
-    expect(r.newPowerUps).toEqual({ blockers: 0, draws: 0, startJokers: 0 });
+    expect(r.newTricks).toEqual([]);
   });
   test("level 4 outro is Punk's hand-over", () => {
     const r = journeyResult({ level: 4, star: 1, finishedOrder: WIN, before: chain(3), seen: new Set() })!;
     expect(r.outro?.speaker).toBe("Punk");
     expect(r.outro?.text).toBe("Fine. You won. Take these: a Joker Blocker and a Joker. Glitter loves her jokers. Might come in useful on your journey.");
+  });
+});
+
+describe("results at the human exit", () => {
+  test.each([1, 2, 3])("place %i gets the same rewards before the other bots finish", (place) => {
+    const order = ["bot-1", "bot-2", "bot-3"];
+    order.splice(place - 1, 0, "you");
+    const input = { level: 1, star: 1 as const, before: {}, seen: new Set<string>() };
+    const early = journeyResult({ ...input, finishedOrder: order.slice(0, place), players: 4 });
+    expect(early).toEqual(journeyResult({ ...input, finishedOrder: order }));
+    expect(early?.earned).toBe(place === 1 ? 3 : 2);
+    expect(early?.rewards).toContain("journey-first-steps");
+  });
+
+  test("second place cannot unlock a boss or a duel", () => {
+    for (const [level, star, players] of [[5, 1, 4], [1, 1, 2]] as const) {
+      const result = journeyResult({ level, star, players, finishedOrder: ["bot-1", "you"], before: {}, seen: new Set() });
+      expect(result).toMatchObject({ won: false, improved: false, rewards: [] });
+    }
+  });
+});
+
+describe("results independent of the old difficulty selector", () => {
+  const base = { level: 1, star: 1 as const, before: {}, seen: new Set<string>() };
+  for (const kind of ["draws", "blockers", "startJokers"] as const) {
+    test(`using ${kind} earns one star even in first place`, () => {
+      const used = { blockers: 0, draws: 0, startJokers: 0, [kind]: 1 };
+      for (const finishedOrder of [WIN, LOSE]) {
+        expect(journeyResult({ ...base, finishedOrder, used })).toMatchObject({
+          earned: 1, progressValue: 1, bestStar: 1, nextLevel: 2, newTricks: ["peek"],
+        });
+      }
+      expect(journeyResult({ ...base, finishedOrder: WIN, used, before: { 1: 3 } }))
+        .toMatchObject({ earned: 1, bestStar: 3, improved: false });
+    });
+  }
+  test("a boss clear opens the next level with no earned stars or star retry", () => {
+    for (const draws of [0, 1]) {
+      const result = journeyResult({ ...base, level: 5, finishedOrder: ["you", "bot-1"],
+        before: { 1: 1, 2: 1, 3: 1, 4: 1 }, used: { blockers: 0, draws, startJokers: 0 } });
+      expect(result).toMatchObject({ earned: 0, progressValue: 1, won: true, canRetry: false, nextLevel: 6 });
+    }
   });
 });

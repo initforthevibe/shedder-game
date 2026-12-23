@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { TrickFlash } from "./TrickBadge";
 import type { Card } from "@/engine/types";
 import type { GameView } from "@/engine";
 import type { SeatView } from "@/engine/view";
@@ -127,6 +128,7 @@ export type TableStageProps = {
   isPractice: boolean;
   /** A top bar title that replaces the practice or room one (the journey, DEV-594). */
   title?: string;
+  extra?: React.ReactNode;
   /** The felt moment stickers (a layer that fills the table area; see moments/Moments.tsx). */
   moments?: React.ReactNode;
   /** A sticker is showing in the message lane (call-out, eat, mystery, Burned!): card tips wait for it. */
@@ -734,7 +736,7 @@ export default function TableStage(p: TableStageProps) {
         <TopBar
           roomCode={p.roomCode}
           isPractice={p.isPractice}
-          title={p.title}
+          title={p.title} extra={p.extra}
           chatUnread={chatUnread}
           onOpenSheet={(s) => tapSheet(s)}
           layout={p.layout}
@@ -742,14 +744,14 @@ export default function TableStage(p: TableStageProps) {
       )}
 
       {/* Table area: everything is sized against this region's height. */}
-      <div className={`relative min-h-0 flex-1 ${landscape ? "px-1.5 pb-1 pt-1.5" : "px-2.5 pb-2 pt-0.5"}`}>
+      <div className={`relative min-h-0 flex-1 has-[[data-trick-list]]:[&_.table-coach]:invisible ${landscape ? "px-1.5 pb-1 pt-1.5" : "px-2.5 pb-2 pt-0.5"}`}>
         {/* Landscape: no bar of its own (the height is too short for one). The room title and the chat and
             menu keys sit in the felt's top corners, above everything else. */}
         {landscape && (
           <TopBar
             roomCode={p.roomCode}
             isPractice={p.isPractice}
-            title={p.title}
+            title={p.title} extra={p.extra}
             chatUnread={chatUnread}
             onOpenSheet={(k) => tapSheet(k)}
             layout="landscape"
@@ -762,6 +764,14 @@ export default function TableStage(p: TableStageProps) {
         >
           {blockedNote ?? ""}
         </p>
+        {view.config.tableTricks && (
+          <TrickFlash
+            seats={view.seats}
+            me={seat}
+            nameOf={nameOfSeat}
+            opening={(view.phase === "swap" || view.phase === "stupidTax") && (p.isPractice || view.version === view.seats.length)}
+          />
+        )}
         <FeltSurface skin={p.skin ?? "felt"} landscape={landscape}>
 
           <div className={`relative ${sizes.feltGrid}`}>
@@ -814,6 +824,7 @@ export default function TableStage(p: TableStageProps) {
         {/* First-time tips: one balloon at a time, right next to what it is about. Not in the landscape
             layout (the balloons are placed for the phone column); they stay unseen until the phone is upright. */}
         {!landscape && p.railStrip === undefined && (
+        <div className="table-coach contents">
         <TableTip
           situation={{
             seated,
@@ -842,6 +853,7 @@ export default function TableStage(p: TableStageProps) {
           }}
           blocked={{ sheetOpen: openSheet !== null, popupNeedsYou, showdown: p.showdown === true, gameOver: p.gameOver === true }}
         />
+        </div>
         )}
         {p.moments}
         {p.railLayer}

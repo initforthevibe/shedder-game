@@ -51,7 +51,7 @@ export function roadNodes(progress: JourneyProgress): RoadNode[] {
   return LEVELS.map((level, i) => ({
     level,
     state: nodeState(level.id, progress),
-    stars: bestStarOf(progress, level.id),
+    stars: level.boss ? 0 : bestStarOf(progress, level.id),
     current: level.id === current,
     boss: level.boss !== undefined,
     offset: zigzagOffset(i),
@@ -144,8 +144,8 @@ export interface TierChoice {
 }
 
 /**
- * The star tiers of a level for this progress. Star 1 is open once the level is. Star s opens when
- * star s-1 is beaten (`recordWin` refuses a win that skips one). A tier is playable when it is
+ * The star tiers of a level for this progress. Star 1 is open once the level is. Higher difficulties unlock
+ * with the previous star count, even when earned in one game. A tier is playable when it is
  * earned (replay) or open. A locked level has every tier locked.
  */
 export function tierChoices(level: number, progress: JourneyProgress): TierChoice[] {

@@ -9,6 +9,8 @@ import {
   capToInventory,
   earnedPowerUps,
   grantFor,
+  journeyGrant,
+  inventoryUsed,
   inventoryOf,
   mergeSpent,
   parseSpent,
@@ -136,11 +138,11 @@ describe("powerUpsAllowed", () => {
 
 describe("startJokerOffered", () => {
   test("offered only where the deck has jokers", () => {
-    expect(startJokerOffered(levelById(1)!)).toBe(false);
-    expect(startJokerOffered(levelById(5)!)).toBe(true);
+    expect(startJokerOffered(levelById(1)!, 1)).toBe(false);
+    expect(startJokerOffered(levelById(5)!, 2)).toBe(true);
     // Every level's answer agrees with its deck, whatever the deck is.
     for (const level of LEVELS) {
-      expect(startJokerOffered(level)).toBe(jokerCount(level.base) > 0);
+      expect(startJokerOffered(level, 2)).toBe(jokerCount(level.base) > 0);
     }
   });
 });
@@ -253,5 +255,29 @@ describe("capToInventory (Retry keeps the loadout, R13)", () => {
 
   test("never raises a count", () => {
     expect(capToInventory({ blockers: 0, draws: 0, startJokers: 0 }, { blockers: 3, draws: 3, startJokers: 3 })).toEqual(ZERO_POWER_UPS);
+  });
+});
+
+describe("first-star boss boost", () => {
+  test("is automatic only on one-star bosses", () => {
+    for (const level of LEVELS) {
+      for (const star of [1, 2, 3] as const) {
+        const free = !!level.boss && star === 1;
+        expect(journeyGrant(level, star, ZERO_POWER_UPS)).toEqual({
+          blockers: free ? 1 : 0, draws: 0, startJoker: free,
+        });
+        expect(startJokerOffered(level, star)).toBe(!free && jokerCount(level.base) > 0);
+      }
+    }
+  });
+
+  test("uses the free blocker before the player's own and never charges for the free Joker", () => {
+    const brought = counts(1, 2, 0);
+    const grant = journeyGrant(levelById(5)!, 1, brought);
+    expect(grant).toEqual({ blockers: 2, draws: 2, startJoker: true });
+    expect(inventoryUsed(brought, grant, true)).toEqual(ZERO_POWER_UPS);
+    expect(inventoryUsed(brought, { blockers: 1, draws: 1 }, true)).toEqual(counts(0, 1, 0));
+    expect(inventoryUsed(brought, { blockers: 0, draws: 1 }, true)).toEqual(counts(1, 1, 0));
+    expect(inventoryUsed(counts(0, 0, 1), null, true)).toEqual(counts(0, 0, 1));
   });
 });

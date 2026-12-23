@@ -64,6 +64,7 @@ export function standAnnouncement(level: number, progress: JourneyProgress): str
   const l = levelById(level);
   if (!l) return "";
   const stars = bestStarOf(progress, level);
+  if (l.boss && stars > 0) return `Level ${level}, ${l.title}, boss beaten.`;
   const state = stars > 0 ? `beaten, ${stars} ${stars === 1 ? "star" : "stars"}` : "next up";
   return `Level ${level}, ${l.title}, ${state}.`;
 }
@@ -71,6 +72,8 @@ export function standAnnouncement(level: number, progress: JourneyProgress): str
 // The stepping state ------------------------------------------------------------
 
 export interface StepState {
+  /** Follow late progress updates until a walk or explicit placement chooses a stop. */
+  followStart: boolean;
   /** The stop you stand on (the one you left, while walking). */
   at: number;
   walk: Walk | null;
@@ -81,6 +84,7 @@ export interface StepState {
 }
 
 export type StepAction =
+  | { type: "syncStart"; at: number }
   | { type: "step"; dir: StepDir; frontier: number }
   | { type: "jump"; to: number; frontier: number }
   /** The walk reached its end; `held` is the direction still held down (a key or the on-screen key). */
@@ -89,17 +93,19 @@ export type StepAction =
   | { type: "place"; at: number; frontier?: number };
 
 export function initialSteps(at: number): StepState {
-  return { at, walk: null, queued: null, bump: null };
+  return { at, followStart: true, walk: null, queued: null, bump: null };
 }
 
 function apply(state: StepState, result: StepResult): StepState {
-  if (result.kind === "move") return { ...state, walk: { from: state.at, to: result.to } };
+  if (result.kind === "move") return { ...state, followStart: false, walk: { from: state.at, to: result.to } };
   return { ...state, bump: { seq: (state.bump?.seq ?? 0) + 1, reason: result.reason } };
 }
 
 /** One hop at a time; a step pressed during a walk waits for it, a held key keeps walking until the frontier. */
 export function mapStepReducer(state: StepState, action: StepAction): StepState {
   switch (action.type) {
+    case "syncStart":
+      return state.followStart && state.at !== action.at ? initialSteps(action.at) : state;
     case "step":
       if (state.walk) return state.queued === action.dir ? state : { ...state, queued: action.dir };
       return apply(state, stepTarget(state.at, action.dir, action.frontier));
@@ -117,7 +123,7 @@ export function mapStepReducer(state: StepState, action: StepAction): StepState 
     }
     case "place": {
       const at = action.frontier !== undefined ? Math.min(action.at, action.frontier) : action.at;
-      return { ...state, at: Math.max(1, at), walk: null, queued: null };
+      return { ...state, followStart: false, at: Math.max(1, at), walk: null, queued: null };
     }
   }
 }

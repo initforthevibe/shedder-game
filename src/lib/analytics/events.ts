@@ -1,3 +1,5 @@
+import type { Trick } from "@/lib/journey/tricks";
+
 // The one place that names every analytics event and its properties. Pure types and data:
 // no PostHog, React or Next imports. Events are anonymous: never put a player name, email,
 // chat text, room code or room id in a property.
@@ -9,6 +11,25 @@ export type GameMode = "live" | "practice";
 export type TableKind = "felt";
 
 type NoProps = undefined;
+
+interface JourneyContext {
+  level: number;
+  boss: boolean;
+  replay: boolean;
+  balance: number;
+  /** Catalog keys in stable order, joined by +, or "none". */
+  loadout: string;
+}
+
+type JourneyFinish = JourneyContext & {
+  star: number; place: number; powerUps: number; used_tricks: string;
+  sim_version?: string;
+  sim_games?: number;
+  sim_wins?: number;
+  sim_clears?: number;
+  sim_used_1?: number;
+  sim_used_2?: number;
+};
 
 export interface AnalyticsEvents {
   signup_started: NoProps;
@@ -49,15 +70,15 @@ export interface AnalyticsEvents {
     via: "native" | "copy" | "whatsapp" | "sms" | "email" | "telegram" | "qr";
     kind: "room" | "league" | "ruleset";
   };
-  /**
-   * The solo journey (DEV-594): a level was started, won (the player finished first), passed (DEV-713:
-   * a soft level at star 1 cleared without a win, by not finishing last) or lost. Small integers only
-   * (`level` 1 to 11, `star` 1 to 3; `place` the finishing place 1 to 4 and `powerUps` how many power-ups the level or series used, 0 to 4, on won, passed and lost only, not on started); no progress, ids or names.
-   */
-  journey_started: { level: number; star: number };
-  journey_won: { level: number; star: number; place: number; powerUps: number };
-  journey_passed: { level: number; star: number; place: number; powerUps: number };
-  journey_lost: { level: number; star: number; place: number; powerUps: number };
+  /** Start star is the rules tier. Finish star is the rating (zero for bosses and losses). */
+  journey_started: JourneyContext & { star: number };
+  journey_resumed: JourneyContext & { stage: string };
+  journey_trick_used: JourneyContext & { trick: Trick };
+  journey_quit: JourneyContext & { stage: string; used_tricks: string };
+  journey_retry: JourneyContext & { after_clear: boolean };
+  journey_won: JourneyFinish;
+  journey_passed: JourneyFinish;
+  journey_lost: JourneyFinish;
   /**
    * A story scene ended (DEV-825): `finished` by the last tap, or `skipped` with `line`, the zero-based number of
    * the line it was skipped on. The scene id ("prologue", "grandma-intro", ...) only: never a name, email,
@@ -110,6 +131,10 @@ const NAMES: Record<EventName, true> = {
   league_level_changed: true,
   invite_shared: true,
   journey_started: true,
+  journey_retry: true,
+  journey_quit: true,
+  journey_trick_used: true,
+  journey_resumed: true,
   journey_won: true,
   journey_passed: true,
   journey_lost: true,

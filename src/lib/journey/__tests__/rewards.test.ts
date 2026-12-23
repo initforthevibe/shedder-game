@@ -55,9 +55,9 @@ describe("rewardsToReveal", () => {
     expect(rewardsToReveal({ 1: 1 }, { 1: 2 }, new Set(["journey-first-steps"]))).toEqual(["journey-hard-mode"]);
     expect(rewardsToReveal({ 1: 2 }, { 1: 3 }, new Set())).toEqual(["journey-perfectionist"]);
   });
-  test("the last star on the last level reveals Gold standard and the Golden Goose", () => {
+  test("the last star on a regular table reveals Gold standard and the Golden Goose", () => {
     const before = upTo(11, 3);
-    before[11] = 2;
+    before[7] = 2;
     expect(rewardsToReveal(before, upTo(11, 3), new Set())).toEqual(["journey-gold-standard", "mythic-golden-goose"]);
   });
   test("is a subset of what the progress has unlocked", () => {

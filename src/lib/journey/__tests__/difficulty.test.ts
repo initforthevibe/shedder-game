@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { CEILING, DIFFICULTY_KEYS, ZERO_DIFFICULTY, difficultyFor, hardness, STARS } from "../difficulty";
-import { LEVEL_COUNT } from "../levels";
+import { CEILING, DIFFICULTY_KEYS, ZERO_DIFFICULTY, difficultyFor, hardness, levelDifficulty, STARS } from "../difficulty";
+import { LEVEL_COUNT, LEVELS } from "../levels";
 
 const levels = Array.from({ length: LEVEL_COUNT }, (_, i) => i + 1);
 
@@ -9,7 +9,7 @@ describe("bot difficulty", () => {
     expect(difficultyFor(1, 1)).toEqual(ZERO_DIFFICULTY);
   });
 
-  test("every dial stays within 0 to 1 and has exactly the five dials", () => {
+  test("the standard dials stay within 0 to 1", () => {
     for (const l of levels) {
       for (const s of STARS) {
         const d = difficultyFor(l, s);
@@ -18,6 +18,21 @@ describe("bot difficulty", () => {
           expect(d[k]).toBeGreaterThanOrEqual(0);
           expect(d[k]).toBeLessThanOrEqual(1);
         }
+      }
+    }
+  });
+
+  test.each([[5, 0.2], [8, 0.4], [11, 0.65]])("level %i tunes forcing independently of luck", (id, chance) => {
+    const d = levelDifficulty(LEVELS.find(l => l.id === id)!, 1);
+    expect(d.forcePickUp).toBe(chance);
+    expect(d.luckyFlip).not.toBe(chance);
+  });
+
+  test("only the first star of level 5 spends reserve cards early", () => {
+    for (const level of LEVELS) {
+      for (const star of STARS) {
+        const introductoryBoss = star === 1 && level.id === 5;
+        expect(levelDifficulty(level, star).spendEarlyChance).toBe(introductoryBoss ? 0.25 : undefined);
       }
     }
   });

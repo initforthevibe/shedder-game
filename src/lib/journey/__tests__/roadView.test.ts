@@ -34,6 +34,12 @@ describe("road nodes", () => {
     expect(currentLevelId(progress)).toBe(3);
   });
 
+  test("boss wins unlock the next table without showing stars, even on legacy saves", () => {
+    const nodes = roadNodes({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 3 });
+    expect(nodes[4]).toMatchObject({ boss: true, state: "beaten", stars: 0 });
+    expect(nodes[5].current).toBe(true);
+  });
+
   test("with every level beaten nothing is current", () => {
     const all: JourneyProgress = {};
     for (let l = 1; l <= 11; l++) all[l] = 1;

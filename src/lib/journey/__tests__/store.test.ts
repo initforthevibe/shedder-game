@@ -63,13 +63,25 @@ describe("journey store", () => {
     expect(s.getJourneyProgress()).toBe(b);
   });
 
+  test("a first clean win saves all three stars and notifies sync once", async () => {
+    const w = fakeWindow();
+    const s = await freshStore();
+    const seen = vi.fn();
+    s.onJourneyProgressChange(seen);
+    s.recordJourneyWin(1, 3);
+    s.recordJourneyWin(1, 1);
+    expect(JSON.parse(w.data.get(JOURNEY_STORAGE_KEY)!)).toEqual({ v: 1, stars: { "1": 3 } });
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenCalledWith({ 1: 3 });
+  });
+
   test("a win the rules refuse changes nothing and fires nothing", async () => {
     fakeWindow();
     const s = await freshStore();
     const seen = vi.fn();
     s.onJourneyProgressChange(seen);
     s.recordJourneyWin(2, 1); // level 2 is locked
-    s.recordJourneyWin(1, 3); // skips a star
+    s.recordJourneyWin(1, 4); // above the maximum
     expect(s.getJourneyProgress()).toEqual({});
     expect(seen).not.toHaveBeenCalled();
   });

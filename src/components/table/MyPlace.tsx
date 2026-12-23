@@ -1,5 +1,6 @@
 "use client";
 
+import { TrickBadge } from "./TrickBadge";
 import type { Card } from "@/engine/types";
 import type { SeatView } from "@/engine/view";
 import type { LegalActions } from "@/engine/legal";
@@ -146,6 +147,7 @@ export function MyPlace({
     <div role="group" aria-label={label} className={`flex items-center ${sz.tier === "landscape" ? "gap-3" : "gap-6"}`}>
       <div className="flex flex-col items-center gap-[3px]">
         <span className="relative flex items-end">
+          <TrickBadge seat={mySeat} name="You" position="bottom" />
           {announceKey !== undefined && <ShitheadBalloon announceKey={announceKey} lift={ribbon ? sz.ribbonLift.mine : undefined} />}
           {/* Grows up and outward to the left, away from the deck, pile and Burned counter. */}
           {reaction && <FeltSeatReaction reaction={reaction} lean="end" lift={ribbon ? sz.ribbonLift.mine : undefined} />}

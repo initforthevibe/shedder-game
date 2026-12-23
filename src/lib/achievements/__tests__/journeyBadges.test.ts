@@ -29,12 +29,14 @@ describe("the six journey badges", () => {
     expect(earnedIds(all(1))).toEqual(["firstSteps", "halfway", "roadsEnd"]);
   });
 
-  it("Hard mode is any level at star 2, Perfectionist any level at star 3, Gold standard all eleven at star 3", () => {
+  it("Hard mode is any level at star 2, Perfectionist any level at star 3, Gold standard requires 15 stars and six boss wins", () => {
     expect(earnedIds({ 1: 2 })).toEqual(["firstSteps", "hardMode"]);
     expect(earnedIds({ 1: 3 })).toEqual(["firstSteps", "hardMode", "perfectionist"]);
     expect(earnedIds(all(2))).not.toContain("perfectionist");
     expect(earnedIds(all(2))).not.toContain("goldStandard");
-    expect(earnedIds({ ...all(3), 6: 2 })).not.toContain("goldStandard");
+    expect(earnedIds({ ...all(3), 6: 0 })).not.toContain("goldStandard");
+    expect(earnedIds({ ...all(3), 7: 2 })).not.toContain("goldStandard");
+    expect(earnedIds({ ...all(1), 1: 3, 2: 3, 3: 3, 4: 3, 7: 3 })).toContain("goldStandard");
     expect(earnedIds(all(3))).toEqual(["firstSteps", "halfway", "roadsEnd", "hardMode", "perfectionist", "goldStandard"]);
   });
 

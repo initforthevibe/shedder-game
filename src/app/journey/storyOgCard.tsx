@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { CREAM, GOLD, INK, OG_SIZE, StickerText, SuitPattern } from "../ogCard";
 
 /** The Story Mode share card: Grandma and the Friendly Stranger on the felt, "Story Mode", "Find Grandma's stolen deck". */
-export const STORY_OG_ALT = "Story Mode: find Grandma's stolen deck. Eleven levels, six bosses, three stars each.";
+export const STORY_OG_ALT = "Story Mode: find Grandma's stolen deck. Eleven levels, six bosses, 15 stars.";
 
 async function avatarSrc(key: string, px: number): Promise<string> {
   const file = await readFile(join(process.cwd(), `public/avatars/${key}.webp`));
@@ -70,7 +70,7 @@ export async function renderStoryOgCard() {
           <StickerText text="Story Mode" size={120} outline={8} drop={9} />
           <div style={{ display: "flex", marginTop: 26, fontSize: 44, fontWeight: 800, color: GOLD }}>Find Grandma&apos;s stolen deck</div>
           <div style={{ display: "flex", marginTop: 18, fontSize: 30, fontWeight: 800, color: CREAM }}>
-            11 levels · 6 bosses · 3 stars each
+            11 levels · 6 bosses · 15 stars
           </div>
         </div>
       </div>

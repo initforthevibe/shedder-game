@@ -1,5 +1,6 @@
 "use client";
 
+import { TrickBadge } from "./TrickBadge";
 import type { Card } from "@/engine/types";
 import type { SeatView } from "@/engine/view";
 import type { PlayerInfo } from "@/lib/game/playerInfo";
@@ -178,6 +179,7 @@ export function OpponentSeat({
           keeps its normal size (the red ring still marks it): the 10% scale would lift the ribbon over
           the edge again and push the ring into the name. */}
       <span className={layout === "horizontal" && ribbon ? "relative [@media(max-height:600px)]:translate-y-1" : "relative"}>
+        <TrickBadge seat={seatView} name={name} position={pos} />
         {announceKey !== undefined && <ShitheadBalloon announceKey={announceKey} lift={ribbon ? sz.ribbonLift.opp : undefined} />}
         {/* Joker stand-off: the receiver's red pill and hand, or the aggressor's blue pill, in the same place.
             Nominated: a pink pill across the avatar's lower edge (nothing else lives there in play)

@@ -43,6 +43,9 @@ export async function POST(
     const at = Date.now();
     // Build the full engine action with server-injected seat/at
     switch (clientAction.type) {
+      case "equip":
+      case "trick":
+        return { ...clientAction, seat, at };
       case "swapCards":
         return { type: "swapCards", seat, at, handCardId: clientAction.handCardId, faceUpCardId: clientAction.faceUpCardId } satisfies Action;
       case "lockSwap":
@@ -57,6 +60,10 @@ export async function POST(
         return { type: "nominate", seat, at, targetSeat: clientAction.targetSeat } satisfies Action;
       case "counterJoker":
         return { type: "counterJoker", seat, at, cardId: clientAction.cardId } satisfies Action;
+      case "extraDraw":
+      case "blockJoker":
+        if (!state.config.tableTricks) return { error: "Tricks are disabled", status: 422 };
+        return { type: clientAction.type, seat, at } satisfies Action;
       case "acceptJoker":
         return { type: "acceptJoker", seat, at } satisfies Action;
       case "slap":

@@ -7,8 +7,7 @@ import type { PowerTweak } from "./tiers";
 /**
  * The eleven journey levels (The Stolen Deck): the ten of docs/superpowers/specs/2026-11-19-journey-and-rewards-design.md
  * with the Town Hall Jester added as level 10 and the king moved to level 11 (DEV-822, boss-cutscenes spec). Pure data.
- * A level is one game; you move on by winning it (or, on a level without a boss at star 1, by not
- * finishing last: `levelPassed` in pass.ts, DEV-713). Rulesets are built with the same helper as a
+ * Finish above last to move on. A two-player boss fight therefore requires a win. Rulesets are built with the same helper as a
  * practice table (`buildRoomConfig`), so every level is a ruleset the engine already plays.
  */
 export const LEVEL_COUNT = 11;
@@ -91,7 +90,6 @@ function npc(id: string, name: string): JourneyBot {
   return { id, name, avatar: BOT_AVATAR[id] };
 }
 
-const OLD_FART = character("oldman");
 const HIPPIE = character("granny");
 const MARNIE = character("marnie");
 const GLITTER = character("disco");
@@ -105,8 +103,6 @@ const HARAMBE = character("gorilla");
 const REAL_BIRD = character("dove");
 const R2P2 = npc("r2-p2", "R2-P2");
 const COSMO = npc("commander-cosmo", "Commander Cosmo");
-const DANCER_1 = npc("disco-dancer-1", "Disco Dancer");
-const DANCER_2 = npc("disco-dancer-2", "Disco Dancer");
 const SHARK = npc("card-shark", "Card Shark");
 const REAPER = npc("the-reaper", "The Reaper");
 const GRANDMA = npc("grandma", "Grandma");
@@ -236,8 +232,8 @@ export const LEVELS: readonly JourneyLevel[] = [
     // Boss fights are 1v1 (DEV-1002): only the boss sits at the table.
     opponents: [REAPER],
     format: DUEL,
-    base: ruleset({ preset: "sa", powers: ADVANCED_POWERS, jokers: 2, prison: { reverseOnDoubles: true } }),
-    rulesLine: "Advanced, every power on",
+    base: ruleset({ preset: "sa", powers: ADVANCED_POWERS, jokers: 4, prison: { reverseOnDoubles: true } }),
+    rulesLine: "Advanced, every power on, 4 jokers",
     boss: "The Reaper",
   },
   {
@@ -265,10 +261,10 @@ export const LEVELS: readonly JourneyLevel[] = [
     base: ruleset({
       preset: "sa",
       powers: ADVANCED_POWERS,
-      jokers: 4,
+      jokers: 6,
       prison: { tenOnLow: true, reverseOnDoubles: true },
     }),
-    rulesLine: "Advanced, the strictest rules",
+    rulesLine: "Advanced, the strictest rules, 6 jokers",
     boss: "Lord Shithead",
   },
 ];

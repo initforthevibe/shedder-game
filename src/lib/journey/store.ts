@@ -84,7 +84,7 @@ function ensureStorageListener(): void {
 
 /**
  * Records a win (the human finished first) at a level and star, with the rules of `recordWin` in
- * progress.ts (a locked level, a skipped star or a star at or below the best changes nothing).
+ * progress.ts (a locked level, an invalid score or a star at or below the best changes nothing).
  * Returns the progress after the call. Listeners fire only when something changed.
  */
 export function recordJourneyWin(level: number, star: number): JourneyProgress {

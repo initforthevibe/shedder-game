@@ -2,8 +2,8 @@ import type { GameView } from "@/engine/view";
 import type { LegalActions } from "@/engine/legal";
 
 /**
- * Journey power-up keys (Block in the joker pop-up, Draw beside Pick up). Both show only when the
- * engine's legal actions say so; live tables never have power-ups, so they never show there.
+ * Trick keys (Block in the joker pop-up, Draw beside Pick up). Both show only when the
+ * engine's legal actions say so.
  */
 
 /** Draw shows on your turn in the turn phase when `legal.canExtraDraw` (which implies nothing is playable). */
@@ -25,7 +25,7 @@ export function blockLabel(view: Pick<GameView, "myPowerUps">): string {
  * Pick up keeps its spot for the whole turn in a power-up game: on your turn with a pick-up
  * available and `myPowerUps` set (it stays set for the game, even at 0 draws), the slot beside
  * Pick up is reserved, so spending the last Draw (or an empty deck) never re-centres Pick up.
- * Games without power-ups (`myPowerUps` null: all live and practice games) are untouched.
+ * Games without power-ups (`myPowerUps` null) are untouched.
  */
 export function reservesDrawSlot(view: Pick<GameView, "phase" | "myPowerUps">, legal: Pick<LegalActions, "canPickUp">, isMyTurn: boolean): boolean {
   return view.phase === "turn" && isMyTurn && legal.canPickUp && view.myPowerUps != null;

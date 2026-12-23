@@ -64,6 +64,7 @@ export function rulesetOptions(withMarketplace: boolean, savedCount: number): { 
 }
 
 export interface GameConfigControlsProps {
+  allowTricks?: boolean;
   value: GameConfigState;
   onChange: (next: GameConfigState) => void;
   /** Start with the house-rule list open (the style guide shows it open). */
@@ -136,6 +137,7 @@ export function RadioCards<T extends string>({
 export default function GameConfigControls({
   value,
   onChange,
+  allowTricks = true,
   defaultHouseRulesOpen = false,
   savedRulesets,
 }: GameConfigControlsProps): JSX.Element {
@@ -145,7 +147,7 @@ export default function GameConfigControls({
   const [houseRulesOpen, setHouseRulesOpen] = useState(defaultHouseRulesOpen);
   const listId = useId();
   const level = tableLevel({ prison });
-  const activeCount = HOUSE_RULES.filter((r) => prison[PRISON_RULE_KEY[r.title] ?? r.title]).length + (value.stealing ? 1 : 0);
+  const activeCount = HOUSE_RULES.filter((r) => prison[PRISON_RULE_KEY[r.title] ?? r.title]).length + (value.stealing ? 1 : 0) + (allowTricks && value.tableTricks ? 1 : 0);
 
   return (
     <div className="space-y-6">
@@ -220,6 +222,24 @@ export default function GameConfigControls({
 
         {houseRulesOpen && (
           <ul id={listId} className="mt-4 space-y-1">
+            {allowTricks && (
+              <li>
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1.5">
+                  <input
+                    type="checkbox"
+                    checked={!!value.tableTricks}
+                    onChange={e => onChange({ ...value, tableTricks: e.target.checked })}
+                    className="mt-0.5 size-6 shrink-0 cursor-pointer accent-ft-gold"
+                  />
+                  <span>
+                    <span className="block font-ft-body text-[17px] font-bold leading-tight">Tricks</span>
+                    <span className="mt-0.5 block font-ft-body text-[15px] font-medium leading-snug text-ft-ink/75">
+                      Each player chooses two Tricks before the deal. Use each once per game.
+                    </span>
+                  </span>
+                </label>
+              </li>
+            )}
             <li key="stealing">
               <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1.5">
                 <input

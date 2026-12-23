@@ -1,10 +1,12 @@
 /**
  * Bot difficulty dials (DEV-593, spec docs/superpowers/specs/2026-11-19-journey-and-rewards-design.md).
  * Every dial is a chance or weight from 0 to 1. The dials never make a bot play an illegal move:
- * they only change which LEGAL move it picks, and only when the human is involved. A dial at 0
+ * they only change which legal move it picks. A dial at 0
  * never rolls the random source and leaves the choice exactly as it was before the dials existed.
  */
 export interface BotDifficulty {
+  /** Chance to spend a reset, burn or joker early on the introductory boss tables. */
+  spendEarlyChance?: number;
   /** Chance a bot aims at the human: nominates them with an Ace, and prefers to play its Ace. */
   focusOnHuman: number;
   /** Chance a bot that can answers a joker thrown by the human with its own joker. */

@@ -42,9 +42,10 @@ describe("recording a win", () => {
     expect(isUnlocked(2, p)).toBe(true);
   });
 
-  test("stars only go up, one at a time", () => {
+  test("a single game can earn any rating and best scores only go up", () => {
     let p = recordWin({}, 1, 1);
-    expect(recordWin(p, 1, 3)).toBe(p); // star 3 needs star 2 first
+    expect(recordWin({}, 1, 3)).toEqual({ 1: 3 });
+    expect(recordWin(p, 1, 3)).toEqual({ 1: 3 });
     p = recordWin(p, 1, 2);
     expect(p[1]).toBe(2);
     expect(recordWin(p, 1, 1)).toBe(p); // never down
@@ -72,7 +73,9 @@ describe("recording a win", () => {
     expect(totalStars({})).toBe(0);
     expect(totalStars({ 1: 3, 2: 2, 3: 1 })).toBe(6);
     expect(totalStars(all3)).toBe(MAX_STARS);
-    expect(MAX_STARS).toBe(33);
+    expect(MAX_STARS).toBe(15);
+    expect(totalStars({ 5: 3, 6: 2, 11: 1 })).toBe(0);
+    expect(totalStars(upTo(11, 1))).toBe(5);
   });
 });
 
@@ -107,13 +110,21 @@ describe("rewards", () => {
     expect(unlockedRewards({ 1: 3 })).toContain("journey-hard-mode");
   });
 
-  test("Gold standard and the mythic Golden Goose need 3 stars on all eleven", () => {
+  test("Gold standard and the mythic Golden Goose need all 15 stars and all six boss clears", () => {
     const nine = upTo(11, 3);
     nine[4] = 2;
     const r9 = unlockedRewards(nine);
     expect(r9).not.toContain("journey-gold-standard");
     expect(r9).not.toContain("mythic-golden-goose");
-    const r = unlockedRewards(all3);
+    const complete: JourneyProgress = { ...upTo(11, 1), 1: 3, 2: 3, 3: 3, 4: 3, 7: 3 };
+    expect(totalStars(complete)).toBe(15);
+    for (let level = 1; level <= 11; level++) {
+      const missing: JourneyProgress = { ...complete, [level]: 0 };
+      expect(unlockedRewards(missing)).not.toContain("mythic-golden-goose");
+      expect(unlockedRewards(missing)).not.toContain("journey-gold-standard");
+    }
+    expect(unlockedRewards(complete)).toEqual(unlockedRewards(all3));
+    const r = unlockedRewards(complete);
     expect(r).toContain("journey-gold-standard");
     expect(r).toContain("mythic-golden-goose");
     expect(r).toHaveLength(10);
